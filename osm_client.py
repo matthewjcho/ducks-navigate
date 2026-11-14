@@ -137,7 +137,7 @@ def parse_entrances(returned, buildingID, osmID):
 
     return parsedEntrances
 
-def save_entrances(parsedEntrances, path=ENTRANCES_PATH):
+def save_entrances(buildingID, parsedEntrances, path=ENTRANCES_PATH):
     """
     Updates existing records and adds new ones to entrance.csv
 
@@ -162,7 +162,8 @@ def save_entrances(parsedEntrances, path=ENTRANCES_PATH):
             # Update the existing entrance instead of creating a duplicate
             rowIdx = matchingIndices[0]
             
-            for field in ("name", "latitude", "longitude", "entrance_type", "access", "wheelchair_accessible", "level", "osm_url", "source_type","source_url", "notes"):
+            for field in ("latitude", "longitude", "entrance_type", "access", "wheelchair_accessible", "level", "osm_url", "source_type","source_url", "notes"):
+                
                 value = parsedEntrance.get(field, "")
 
                 # Only replace fields when new information is available
@@ -172,8 +173,13 @@ def save_entrances(parsedEntrances, path=ENTRANCES_PATH):
             refreshedCount += 1
         
         else:
-            # Append a new entrance (last row in current entrances.csv)
-            entrances.loc[len(entrances)] = {col: parsedEntrance.get(col, "") for col in entrances.columns}
+            # Create a new entrance using the existing CSV columns
+            newEntrance = {col: parsedEntrance.get(col, "") for col in entrances.columns}
+
+            # Associate the new entrance with the current building
+            newEntrance["building_id"] = buildingID
+
+            entrances.loc[len(entrances)] = newEntrance
             addedCount += 1
 
     # Save both existing and newly retrieved entrances
@@ -184,7 +190,7 @@ def save_entrances(parsedEntrances, path=ENTRANCES_PATH):
 
 def main():
     # Temporarily specify the building to retrieve entrance information for
-    buildingID = "NORTH_BUILDING"
+    buildingID = "BABBIO"
 
     try:
         # Load the building records and search for the selected building
@@ -208,7 +214,7 @@ def main():
         parsedEntrances = parse_entrances(returned, buildingID, osmID)
 
         # Save entrances
-        addedCount, refreshedCount = save_entrances(parsedEntrances)
+        addedCount, refreshedCount = save_entrances(buildingID, parsedEntrances)
 
         # Print a summary of the retrieved information
         print(f"Building: {building['name']}")
