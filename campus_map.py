@@ -3,9 +3,9 @@
 File: campus_map.py
 Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
 Date: 11/15/2026
-Description: Reads campus routes from a CSV file and creates a graph
-that connects buildings and waypoints using their distances.
-This graph will be used to find the shortest path between locations.
+Description: Reads campus routes, buildings, and intersections
+from CSV files. Creates a campus graph and finds the
+shortest path between locations using Dijkstra's algorithm.
 """
 
 import heapq
@@ -125,7 +125,81 @@ def shortest_path(graph, start, end):
     return path, round(distances[end], 2)
 
 
-# Step 3: Test the shortest path
+# Step 3: CampusMap class
+class CampusMap:
+    """
+    Loads campus routes, buildings, and intersections
+    from CSV files and finds shortest routes between
+    campus locations.
+    """
+
+    def __init__(self, routes_file="data/routes.csv",
+                 buildings_file="data/buildings.csv",
+                 intersections_file="data/intersections.csv"):
+
+        # Load campus graph
+        self.graph = load_graph(routes_file)
+
+        # Dictionary to store campus locations
+        self.locations = {}
+
+        # Read buildings CSV
+        buildings = pd.read_csv(buildings_file)
+
+        for _, row in buildings.iterrows():
+
+            # Skip buildings without coordinates
+            if pd.isna(row["reference_latitude"]) or pd.isna(row["reference_longitude"]):
+                continue
+
+            self.locations[row["building_id"]] = {
+                "name": row["name"],
+                "lat": float(row["reference_latitude"]),
+                "lon": float(row["reference_longitude"]),
+                "kind": "building"
+            }
+
+        # Read intersections CSV
+        intersections = pd.read_csv(intersections_file)
+
+        for _, row in intersections.iterrows():
+
+            # Skip intersections without coordinates
+            if pd.isna(row["latitude"]) or pd.isna(row["longitude"]):
+                continue
+
+            self.locations[row["intersection_id"]] = {
+                "name": row["name"],
+                "lat": float(row["latitude"]),
+                "lon": float(row["longitude"]),
+                "kind": "waypoint"
+            }
+
+    def get_locations(self):
+        """
+        Returns all campus locations and their coordinates.
+        """
+        return self.locations
+
+    def get_destinations(self):
+        """
+        Returns a dictionary of location IDs and names.
+        """
+        destinations = {}
+
+        for node_id, info in self.locations.items():
+            destinations[node_id] = info["name"]
+
+        return destinations
+
+    def find_route(self, start, end):
+        """
+        Finds the shortest route between two campus locations.
+        """
+        return shortest_path(self.graph, start, end)
+
+
+# Step 4: Test the campus map
 if __name__ == "__main__":
     graph = load_graph()
 
@@ -147,3 +221,12 @@ if __name__ == "__main__":
     print("Test 2: Howe to Gateway")
     print("Shortest Path:", path)
     print("Total Distance:", distance, "ft")
+
+    # Test 3: CampusMap class
+    campus = CampusMap()
+
+    print()
+    print("Test 3: CampusMap")
+    print(len(campus.get_locations()), "locations")
+    print(campus.get_destinations())
+    print(campus.find_route("BABBIO", "WP_PEIRCE_MORTON"))
