@@ -1,7 +1,7 @@
 """
 File: app.py
 Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
-Date: 11/14/2026
+Date: 11/15/2026
 Description: Streamlit GUI for Ducks Navigate! Shows an interactive map of
 the Stevens campus, lets the user pick a start and destination, and draws
 the walking route on the map with step-by-step directions.
@@ -18,9 +18,7 @@ import folium
 import streamlit as st
 from streamlit_folium import st_folium
 
-# Switch to the real class once campus_map.py is ready:
-# from campus_map import CampusMap
-from mock_campus_map import MockCampusMap
+from campus_map import CampusMap
 
 STEVENS_CENTER = (40.7443, -74.0255)  # middle of campus
 MAP_ZOOM = 17
@@ -37,7 +35,7 @@ WALKING_SPEEDS = {
 @st.cache_resource
 def load_campus():
     """Create the campus map once and reuse it on every rerun."""
-    return MockCampusMap()  # later: CampusMap()
+    return CampusMap()
 
 
 def format_distance(distance_ft, unit):
