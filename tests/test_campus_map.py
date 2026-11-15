@@ -161,3 +161,48 @@ def test_load_graph_with_stairs(tmp_path):
     # Check path without stairs
     assert ("C", 3.0, False) in graph["B"]
 
+
+
+# Test 11: Find nearest location at Babbio
+def test_nearest_location_babbio():
+    campus = CampusMap()
+
+    babbio = campus.get_locations()["BABBIO"]
+
+    node_id, distance = campus.nearest_location(
+        babbio["lat"], babbio["lon"]
+    )
+
+    assert node_id == "BABBIO"
+    assert distance == 0
+
+
+# Test 12: Skip locations without routes
+def test_nearest_routable_location():
+    campus = CampusMap()
+
+    palmer = campus.get_locations()["PALMER_HALL"]
+
+    node_id, distance = campus.nearest_location(
+        palmer["lat"],
+        palmer["lon"],
+        only_routable=True
+    )
+
+    assert node_id != "PALMER_HALL"
+    assert node_id in campus.graph
+    assert distance >= 0
+
+
+# Test 13: Check when no locations exist
+def test_nearest_location_empty():
+    campus = CampusMap()
+
+    campus.locations = {}
+
+    node_id, distance = campus.nearest_location(
+        40.7443, -74.0255
+    )
+
+    assert node_id is None
+    assert distance == 0

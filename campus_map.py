@@ -6,11 +6,13 @@ Date: 11/15/2026
 Description: Reads campus routes, buildings, and intersections
 from CSV files. Creates a campus graph and finds the
 shortest path using Dijkstra's algorithm.
-Also supports avoiding paths with stairs.
+Also supports avoiding paths with stairs and finding
+the nearest campus location using geopy.
 """
 
 import heapq
 import pandas as pd
+from geopy.distance import geodesic
 
 
 # Step 1: Load the campus graph
@@ -18,11 +20,16 @@ def load_graph(file_path="data/routes.csv"):
     """
     Reads route information from a CSV file.
 
+    file_path: Location of the routes CSV file.
+
     Each neighbor is stored as:
     (neighbor_id, distance_ft, has_stairs)
 
     If the CSV does not have a has_stairs column,
     the value defaults to False for compatibility.
+
+    Returns: A dictionary containing each node and
+    its connected neighbors, distances, and stair flags.
     """
 
     # Read routes from CSV
@@ -207,6 +214,46 @@ class CampusMap:
 
         return destinations
 
+    # Find nearest campus location using geopy
+    def nearest_location(self, lat, lon, only_routable=False):
+        """
+        Finds the nearest campus location using geopy.
+
+        lat: Latitude of the given point.
+        lon: Longitude of the given point.
+        only_routable: If True, skip locations
+        that are not in the campus graph.
+
+        Returns: Nearest node ID and distance in feet.
+        """
+
+        nearest_id = None
+        shortest_distance = float("inf")
+
+        # Check all campus locations
+        for node_id, info in self.locations.items():
+
+            # Skip locations without routes when requested
+            if only_routable and node_id not in self.graph:
+                continue
+
+            # Calculate geographical distance
+            distance = geodesic(
+                (lat, lon),
+                (info["lat"], info["lon"])
+            ).feet
+
+            # Check if this location is closer
+            if distance < shortest_distance:
+                shortest_distance = distance
+                nearest_id = node_id
+
+        # Return empty result if no locations exist
+        if nearest_id is None:
+            return None, 0
+
+        return nearest_id, round(shortest_distance, 2)
+
     def find_route(self, start, end, avoid_stairs=False):
         """
         Finds the shortest route between two campus locations.
@@ -249,3 +296,15 @@ if __name__ == "__main__":
     print(len(campus.get_locations()), "locations")
     print(campus.get_destinations())
     print(campus.find_route("BABBIO", "WP_PEIRCE_MORTON"))
+
+    # Test 4: Find nearest campus location using geopy
+    babbio = campus.get_locations()["BABBIO"]
+
+    nearest_id, distance = campus.nearest_location(
+        babbio["lat"], babbio["lon"]
+    )
+
+    print()
+    print("Test 4: Nearest Campus Location")
+    print("Nearest Location:", nearest_id)
+    print("Distance:", distance, "ft")
