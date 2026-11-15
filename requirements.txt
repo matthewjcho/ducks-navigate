@@ -1,1 +1,7 @@
-Set-Content requirements.txt "streamlit`npandas`nrequests`nfolium`nstreamlit-folium`npytest`ngeopy"
+streamlit
+pandas
+requests
+folium
+streamlit-folium
+geopy
+pytest
