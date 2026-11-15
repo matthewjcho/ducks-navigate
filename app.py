@@ -11,7 +11,8 @@ Run with:  python -m streamlit run app.py
 The GUI expects a campus map object with these methods:
     get_locations()            -> {node_id: {"name", "lat", "lon", "kind"}}
     get_destinations()         -> {node_id: display_name}
-    find_route(start, end)     -> (list_of_node_ids, total_distance_ft)
+    find_route(start, end, avoid_stairs=False)
+                               -> (list_of_node_ids, total_distance_ft)
 """
 
 import folium
@@ -62,9 +63,10 @@ def show_header():
         st.markdown(
             "1. Choose a **start** and **destination** in the sidebar.\n"
             "2. Click **Find Route** to draw the path on the map.\n"
-            "3. Switch **units**, set your **walking speed**, or toggle "
+            "3. Check **Avoid stairs** for a stair-free route.\n"
+            "4. Switch **units**, set your **walking speed**, or toggle "
             "**Show all campus points** anytime.\n"
-            "4. Click **Clear** to reset and try another route."
+            "5. Click **Clear** to reset and try another route."
         )
 
 
@@ -86,12 +88,18 @@ def show_sidebar(destinations):
     speed = st.sidebar.select_slider("Walking speed", options=list(WALKING_SPEEDS),
                                      value="Normal")
 
-    # Elements 6-7: action buttons
+    # Element 6: accessibility preference
+    st.sidebar.subheader("Accessibility")
+    avoid_stairs = st.sidebar.checkbox(
+        "Avoid stairs",
+        help="Only use paths without stairs. The route may be longer.")
+
+    # Elements 7-8: action buttons
     col1, col2 = st.sidebar.columns(2)
     find = col1.button("Find Route", type="primary", use_container_width=True)
     clear = col2.button("Clear", use_container_width=True)
 
-    return start, end, unit, show_all, speed, find, clear
+    return start, end, unit, show_all, speed, avoid_stairs, find, clear
 
 
 def build_map(locations, path, show_all):
@@ -134,13 +142,14 @@ def build_map(locations, path, show_all):
     return campus_map
 
 
-def show_directions(locations, path, distance_ft, unit, speed):
+def show_directions(locations, path, distance_ft, unit, speed, avoided_stairs):
     """Show the route summary, walking time, and numbered steps."""
     names = [locations[node_id]["name"] for node_id in path]
+    stairs_note = "  \n♿ **Stair-free route**" if avoided_stairs else ""
     st.success(f"**Route:** {' → '.join(names)}  \n"
                f"**Total distance:** {format_distance(distance_ft, unit)}  \n"
                f"**Walking time:** {format_walk_time(distance_ft, speed)} "
-               f"({speed.lower()} pace)")
+               f"({speed.lower()} pace){stairs_note}")
     st.markdown("\n".join(f"{step}. {name}" for step, name in enumerate(names, start=1)))
 
 
@@ -151,7 +160,8 @@ def main():
 
     campus = load_campus()
     locations = campus.get_locations()
-    start, end, unit, show_all, speed, find, clear = show_sidebar(campus.get_destinations())
+    (start, end, unit, show_all, speed, avoid_stairs,
+     find, clear) = show_sidebar(campus.get_destinations())
 
     if clear:
         st.session_state.pop("route", None)
@@ -161,12 +171,19 @@ def main():
             st.info("You're already there! Pick a different destination.")
             st.session_state.pop("route", None)
         else:
-            path, distance_ft = campus.find_route(start, end)
-            st.session_state["route"] = (path, distance_ft)
+            path, distance_ft = campus.find_route(start, end, avoid_stairs=avoid_stairs)
+            st.session_state["route"] = (path, distance_ft, avoid_stairs)
 
-    path, distance_ft = st.session_state.get("route", ([], 0))
+    path, distance_ft, avoided_stairs = st.session_state.get("route", ([], 0, False))
     if find and not path and start != end:
-        st.warning("No route found between those two places yet.")
+        # Only blame stairs if a route exists when stairs are allowed
+        any_route, _ = campus.find_route(start, end) if avoid_stairs else ([], 0)
+        if any_route:
+            st.warning("No stair-free route found between those two places. "
+                       "Try unchecking **Avoid stairs**.")
+        else:
+            st.warning("No route found between those two places yet. "
+                       "Our campus path data doesn't connect them.")
 
     map_col, info_col = st.columns([3, 2])
     with map_col:
@@ -174,7 +191,7 @@ def main():
                   use_container_width=True, returned_objects=[])
     with info_col:
         if path:
-            show_directions(locations, path, distance_ft, unit, speed)
+            show_directions(locations, path, distance_ft, unit, speed, avoided_stairs)
         else:
             st.info("Pick a start and destination, then click **Find Route**.")
 
