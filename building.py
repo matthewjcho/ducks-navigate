@@ -21,14 +21,14 @@ class Building:
 
         # Convert coordinates to floats if provided, otherwise store None
         if latitude:
-            self.latitutde = float(latitude)
+            self.latitude = float(latitude)
         else:
-            None
+            self.latitude = None
 
         if longitude:
             self.longitude = float(longitude)
         else:
-            None
+            self.longitude = None
 
         # Store Entrance objects associated with this specific building
         self.entrances = []
