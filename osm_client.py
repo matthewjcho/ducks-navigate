@@ -3,8 +3,8 @@ import requests
 import xml.etree.ElementTree as ET
 
 
-BUILDINGS_PATH = "./data/buildings.csv"
-ENTRANCES_PATH = "./data/entrances.csv"
+BUILDINGS_PATH = "./data/locations/buildings.csv"
+ENTRANCES_PATH = "./data/locations/entrances.csv"
 OSM_API_URL = "https://api.openstreetmap.org/api/0.6"
 
 
