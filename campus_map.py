@@ -8,9 +8,11 @@ that connects buildings and waypoints using their distances.
 This graph will be used to find the shortest path between locations.
 """
 
+import heapq
 import pandas as pd
 
 
+# Step 1: Load the campus graph
 def load_graph(file_path="data/routes.csv"):
     """
     Reads route information from a CSV file.
@@ -46,12 +48,102 @@ def load_graph(file_path="data/routes.csv"):
     return graph
 
 
-# Test the graph
+# Step 2: Find the shortest path using Dijkstra's algorithm
+def shortest_path(graph, start, end):
+    """
+    Finds the shortest path between two campus locations.
+
+    graph: Dictionary containing campus routes.
+    start: Starting location ID.
+    end: Destination location ID.
+
+    Returns: A list of nodes in the shortest path
+    and the total distance in feet.
+    """
+
+    # Check if start or end does not exist
+    if start not in graph or end not in graph:
+        return [], 0
+
+    # Check if both locations are the same
+    if start == end:
+        return [start], 0
+
+    # Set all distances to infinity
+    distances = {}
+
+    for node in graph:
+        distances[node] = float("inf")
+
+    distances[start] = 0
+
+    previous = {}
+    visited = set()
+
+    # Start with distance 0
+    queue = [(0, start)]
+
+    while queue:
+        current_distance, current_node = heapq.heappop(queue)
+
+        # Skip already visited nodes
+        if current_node in visited:
+            continue
+
+        visited.add(current_node)
+
+        # Stop when destination is reached
+        if current_node == end:
+            break
+
+        # Check connected neighbors
+        for neighbor, edge_distance in graph[current_node]:
+            new_distance = current_distance + edge_distance
+
+            # Update if a shorter distance is found
+            if new_distance < distances[neighbor]:
+                distances[neighbor] = new_distance
+                previous[neighbor] = current_node
+
+                heapq.heappush(queue, (new_distance, neighbor))
+
+    # Return empty path if no route exists
+    if distances[end] == float("inf"):
+        return [], 0
+
+    # Build the shortest path
+    path = []
+    node = end
+
+    while node in previous:
+        path.append(node)
+        node = previous[node]
+
+    path.append(start)
+    path.reverse()
+
+    return path, round(distances[end], 2)
+
+
+# Step 3: Test the shortest path
 if __name__ == "__main__":
     graph = load_graph()
 
-    print("Campus Graph")
-    print("------------")
+    # Test 1: Babbio to Peirce + Morton
+    path, distance = shortest_path(
+        graph, "BABBIO", "WP_PEIRCE_MORTON"
+    )
 
-    for node in graph:
-        print(node, ":", graph[node])
+    print("Test 1: Babbio to Peirce + Morton")
+    print("Shortest Path:", path)
+    print("Total Distance:", distance, "ft")
+
+    # Test 2: Howe to Gateway
+    path, distance = shortest_path(
+        graph, "HOWE", "GATEWAY"
+    )
+
+    print()
+    print("Test 2: Howe to Gateway")
+    print("Shortest Path:", path)
+    print("Total Distance:", distance, "ft")
