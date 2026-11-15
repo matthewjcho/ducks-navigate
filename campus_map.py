@@ -5,7 +5,8 @@ Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
 Date: 11/15/2026
 Description: Reads campus routes, buildings, and intersections
 from CSV files. Creates a campus graph and finds the
-shortest path between locations using Dijkstra's algorithm.
+shortest path using Dijkstra's algorithm.
+Also supports avoiding paths with stairs.
 """
 
 import heapq
@@ -17,10 +18,11 @@ def load_graph(file_path="data/routes.csv"):
     """
     Reads route information from a CSV file.
 
-    file_path: Location of the routes CSV file.
+    Each neighbor is stored as:
+    (neighbor_id, distance_ft, has_stairs)
 
-    Returns: A dictionary containing each node and its
-    connected neighbors with distances in feet.
+    If the CSV does not have a has_stairs column,
+    the value defaults to False for compatibility.
     """
 
     # Read routes from CSV
@@ -34,6 +36,13 @@ def load_graph(file_path="data/routes.csv"):
         end = row["end_node_id"]
         distance = float(row["distance_ft"])
 
+        # Check whether this path contains stairs
+        has_stairs = False
+
+        if "has_stairs" in routes.columns:
+            if str(row["has_stairs"]).strip().lower() == "yes":
+                has_stairs = True
+
         # Create nodes if they don't exist
         if start not in graph:
             graph[start] = []
@@ -42,20 +51,21 @@ def load_graph(file_path="data/routes.csv"):
             graph[end] = []
 
         # Add connections in both directions
-        graph[start].append((end, distance))
-        graph[end].append((start, distance))
+        graph[start].append((end, distance, has_stairs))
+        graph[end].append((start, distance, has_stairs))
 
     return graph
 
 
 # Step 2: Find the shortest path using Dijkstra's algorithm
-def shortest_path(graph, start, end):
+def shortest_path(graph, start, end, avoid_stairs=False):
     """
     Finds the shortest path between two campus locations.
 
     graph: Dictionary containing campus routes.
     start: Starting location ID.
     end: Destination location ID.
+    avoid_stairs: If True, skip paths marked as stairs.
 
     Returns: A list of nodes in the shortest path
     and the total distance in feet.
@@ -97,7 +107,12 @@ def shortest_path(graph, start, end):
             break
 
         # Check connected neighbors
-        for neighbor, edge_distance in graph[current_node]:
+        for neighbor, edge_distance, has_stairs in graph[current_node]:
+
+            # Skip paths with stairs if requested
+            if avoid_stairs and has_stairs:
+                continue
+
             new_distance = current_distance + edge_distance
 
             # Update if a shorter distance is found
@@ -192,11 +207,15 @@ class CampusMap:
 
         return destinations
 
-    def find_route(self, start, end):
+    def find_route(self, start, end, avoid_stairs=False):
         """
         Finds the shortest route between two campus locations.
+
+        avoid_stairs: If True, skip paths marked as stairs.
         """
-        return shortest_path(self.graph, start, end)
+        return shortest_path(
+            self.graph, start, end, avoid_stairs
+        )
 
 
 # Step 4: Test the campus map

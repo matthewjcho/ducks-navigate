@@ -4,7 +4,8 @@ File: test_campus_map.py
 Author: Sandhya Gottimukkala
 Date: 11/15/2026
 Description: Unit tests for campus graph loading,
-Dijkstra's shortest path, and CampusMap routing.
+Dijkstra's shortest path, CampusMap routing,
+and avoiding stairs.
 """
 
 from campus_map import load_graph, shortest_path, CampusMap
@@ -13,9 +14,9 @@ from campus_map import load_graph, shortest_path, CampusMap
 # Create a small graph for testing
 def create_test_graph():
     graph = {
-        "A": [("B", 1), ("C", 10)],
-        "B": [("A", 1), ("C", 2)],
-        "C": [("A", 10), ("B", 2)],
+        "A": [("B", 1, False), ("C", 10, False)],
+        "B": [("A", 1, False), ("C", 2, False)],
+        "C": [("A", 10, False), ("B", 2, False)],
         "D": []
     }
 
@@ -86,8 +87,8 @@ def test_load_graph(tmp_path):
     # Load the graph from the temporary file
     graph = load_graph(csv_file)
 
-    assert ("B", 5.0) in graph["A"]
-    assert ("A", 5.0) in graph["B"]
+    assert ("B", 5.0, False) in graph["A"]
+    assert ("A", 5.0, False) in graph["B"]
 
 
 # Test 7: Check real campus route
@@ -105,3 +106,58 @@ def test_campus_map_route():
     ]
 
     assert distance == 202.85
+
+
+# Test 8: Find shortest route when stairs are allowed
+def test_route_with_stairs():
+    graph = {
+        "A": [("B", 1, True), ("C", 5, False)],
+        "B": [("A", 1, True), ("C", 1, False)],
+        "C": [("B", 1, False), ("A", 5, False)]
+    }
+
+    path, distance = shortest_path(
+        graph, "A", "C", avoid_stairs=False
+    )
+
+    assert path == ["A", "B", "C"]
+    assert distance == 2
+
+
+# Test 9: Find another route when avoiding stairs
+def test_avoid_stairs():
+    graph = {
+        "A": [("B", 1, True), ("C", 5, False)],
+        "B": [("A", 1, True), ("C", 1, False)],
+        "C": [("B", 1, False), ("A", 5, False)]
+    }
+
+    path, distance = shortest_path(
+        graph, "A", "C", avoid_stairs=True
+    )
+
+    assert path == ["A", "C"]
+    assert distance == 5
+
+
+# Test 10: Check if CSV correctly reads stairs information
+def test_load_graph_with_stairs(tmp_path):
+
+    # Create a temporary CSV file
+    csv_file = tmp_path / "test_stairs.csv"
+
+    csv_file.write_text(
+        "start_node_id,end_node_id,distance_ft,has_stairs\n"
+        "A,B,5,Yes\n"
+        "B,C,3,No\n"
+    )
+
+    # Load the graph
+    graph = load_graph(csv_file)
+
+    # Check path with stairs
+    assert ("B", 5.0, True) in graph["A"]
+
+    # Check path without stairs
+    assert ("C", 3.0, False) in graph["B"]
+
