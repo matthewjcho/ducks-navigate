@@ -188,46 +188,63 @@ def save_entrances(buildingID, parsedEntrances, path=ENTRANCES_PATH):
     return addedCount, refreshedCount
 
 
+def generate_entrances():
+    """
+    Retrieves and saves mapped entrances for campus buildings.
+
+    :return: None
+    """
+
+    # Load campus buildings from buildings.csv
+    buildings = extract_buildings()
+
+    # Summary Tracker
+    totalProcessed = 0
+    totalAdded = 0
+    totalRefreshed = 0
+
+    # Process each building in the spreadsheet
+    for idx, building in buildings.iterrows():
+        buildingID = building["building_id"]
+        osmType = building["osm_element_type"].strip()
+        osmID = building["osm_element_id"].strip()
+
+        print(f"\nProcessing: {building['name']}")
+
+        # Skip buildings without OSM information
+        if osmType == "" or osmID == "":
+            continue
+
+        totalProcessed += 1
+
+        try:
+            # Retrieve the building's XML data from OpenStreetMap
+            returned = query_building(osmType, osmID)
+
+            # Identify entrances associated with the building
+            parsedEntrances = parse_entrances(returned, buildingID, osmID)
+
+            # Save new entrances and refresh existing records
+            addedCount, refreshedCount = save_entrances(buildingID, parsedEntrances)
+            totalAdded += addedCount
+            totalRefreshed += refreshedCount
+
+            print(f"Mapped entrances: {len(parsedEntrances)}")
+            print(f"Added: {addedCount}")
+            print(f"Refreshed: {refreshedCount}")
+
+        except (OSError, ValueError, requests.RequestException) as error:
+            print(f"Error processing {buildingID}: {error}")
+            failedCount += 1
+
+    # Display the results of the generation process
+    print(f"\nBuildings Processed: {totalProcessed}")
+    print(f"Entrances Added: {totalAdded}")
+    print(f"Entrances Refreshed: {totalRefreshed}")
+
+
 def main():
-    # Temporarily specify the building to retrieve entrance information for
-    buildingID = "BABBIO"
-
-    try:
-        # Load the building records and search for the selected building
-        buildings = extract_buildings()
-
-        matches = buildings.loc[buildings["building_id"] == buildingID]
-
-        if matches.empty:
-            raise ValueError(f"{buildingID} not found.")
-
-        # Fetch the building's OSM information from buildings.csv
-        building = matches.iloc[0]
-        osmType = building["osm_element_type"]
-        osmID = building["osm_element_id"]
-
-        if osmID == "":
-            raise ValueError(f"No OSM ID found for {buildingID}.")
-
-        # Request the building's data and extract its entrance nodes
-        returned = query_building(osmType, osmID)
-        parsedEntrances = parse_entrances(returned, buildingID, osmID)
-
-        # Save entrances
-        addedCount, refreshedCount = save_entrances(buildingID, parsedEntrances)
-
-        # Print a summary of the retrieved information
-        print(f"Building: {building['name']}")
-        print(f"OSM building: {osmType} {osmID}")
-        print(f"Mapped entrance nodes: {len(parsedEntrances)}")
-        print(f"Added: {addedCount}")
-        print(f"Refreshed: {refreshedCount}")
-
-        if not parsedEntrances:
-            print("No entrance-tagged nodes were found.")
-
-    except (OSError, ValueError, requests.RequestException) as error:
-        print(f"Error: {error}")
+    generate_entrances()
 
 
 if __name__ == "__main__":
