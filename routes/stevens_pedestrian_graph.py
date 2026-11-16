@@ -15,23 +15,20 @@ from pathlib import Path
 from shapely.geometry import shape
 
 
-OUTPUT_PATH = "data/stevens_pedestrian_graph.graphml"
+OUTPUT_PATH = "data/network/stevens_pedestrian_graph.graphml"
 
 
 def generate_stevens_graph():
     """
     Generates a pedestrian network within approximate Stevens campus boundary.
-
-    :return: Path to GraphML file
     """
 
     # Reuse the graph if it has already been generated
     if Path(OUTPUT_PATH).exists():
         print("Pedestrian graph already exists.")
-        return OUTPUT_PATH
 
     # Load the campus boundary from GeoJSON
-    with open("data/stevens_boundary_polygon.geojson", "r") as file:
+    with open("data/network/stevens_boundary_polygon.geojson", "r") as file:
         geojson = json.load(file)
 
     boundary = shape(geojson["features"][0]["geometry"])
