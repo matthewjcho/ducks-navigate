@@ -57,7 +57,7 @@ class Building:
         """
 
         # Both coordinates should exist to represent a valid location on the map
-        if self.latitude != "" and self.longitude != "":
+        if self.latitude is not None and self.longitude is not None:
             return (self.latitude, self.longitude)
 
         return None
