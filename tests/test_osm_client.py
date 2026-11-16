@@ -1,3 +1,12 @@
+"""
+File: test_osm_client.py
+Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
+Date: 11/13/2026
+Description: Pytest unit tests for the OSM client. Verifies that building records are correctly
+loaded from CSV files, entrance information is extracted from OSM XML responses, and appropriate
+exceptions are raised when a requested building is missing.
+"""
+
 import xml.etree.ElementTree as ET
 import pandas as pd
 import pytest

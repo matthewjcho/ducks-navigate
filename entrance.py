@@ -1,3 +1,12 @@
+"""
+File: entrance.py
+Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
+Date: 11/15/2026
+Description: Defines Entrance class that stores entrance coordinates, types, and accessibility information. Each
+Entrance object is associated with a Building object; Building objects have multiple entrances. Supports future routing
+improvements; enables navigation to specific entrances rather than building reference coordinates.
+"""
+
 class Entrance:
     def __init__(self, entranceID, latitude, longitude, entranceType="", access="", wheelchair=""):
         """

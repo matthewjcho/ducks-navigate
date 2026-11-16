@@ -1,3 +1,11 @@
+"""
+File: building.py
+Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
+Date: 11/15/2026
+Description: Defines Building class that stores reference coordinates and associated entrances for campus buildings.
+Each Building object maintains a collection of Entrance objects.
+"""
+
 class Building:
     def __init__(self, buildingID, name, category, latitude, longitude):
         """

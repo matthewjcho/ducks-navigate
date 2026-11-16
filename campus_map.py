@@ -1,4 +1,3 @@
-
 """
 File: campus_map.py
 Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
@@ -31,8 +30,9 @@ def load_graph(file_path="data/network/routes.csv"):
     If the CSV does not have a has_stairs column,
     the value defaults to False for compatibility.
 
-    Returns: A dictionary containing each node and
-    its connected neighbors, distances, and stair flags.
+    :param file_path: Path to CSV containing campus routes
+    :type file_path: str or pathlib.Path
+    :return: Mapping of location IDs to neighboring nodes, distances, and stair flags
     """
 
     # Read routes from CSV
@@ -70,15 +70,16 @@ def load_graph(file_path="data/network/routes.csv"):
 # Step 2: Find the shortest path using Dijkstra's algorithm
 def shortest_path(graph, start, end, avoid_stairs=False):
     """
-    Finds the shortest path between two campus locations.
+    Finds the shortest path between two campus locations using Dijkstra's algorithm.
 
-    graph: Dictionary containing campus routes.
-    start: Starting location ID.
-    end: Destination location ID.
-    avoid_stairs: If True, skip paths marked as stairs.
-
-    Returns: A list of nodes in the shortest path
-    and the total distance in feet.
+    :param graph: Dictionary containing campus routes
+    :type graph: dict
+    :param start: Starting location ID
+    :type start: str
+    :param end: Destination location ID
+    :type end: str
+    :param avoid_stairs: If True, skip edges marked as containing stairs
+    :return: A list of route node IDs and the total distance in feet; ([], 0) if unreachable
     """
 
     # Check if start or end does not exist
@@ -155,10 +156,25 @@ class CampusMap:
     """
     Loads campus routes, buildings, and intersections
     from CSV files and finds shortest routes between
-    campus locations.
+    campus locations. Building and Entrance objects hold the location data
+    while the CSV graph is used for the current Dijkstra routing implementation.
     """
 
     def __init__(self, routes_file="data/network/routes.csv", buildings_file="data/locations/buildings.csv", intersections_file="data/locations/intersections.csv", entrances_file="data/locations/entrances.csv"):
+        # Load campus graph
+        """
+        Loads routing graph and creates building and entrance objects.
+
+        :param routes_file: CSV path containing milestone route connections
+        :type routes_file: str or pathlib.Path
+        :param buildings_file: CSV path containing building details and coordinates
+        :type buildings_file: str or pathlib.Path
+        :param intersections_file: CSV path containing named campus waypoints
+        :type intersections_file: str or pathlib.Path
+        :param entrances_file: CSV path containing entrances associated with buildings
+        :type entrances_file: str or pathlib.Path
+        """
+        
         # Load campus graph
         self.graph = load_graph(routes_file)
 
@@ -235,15 +251,21 @@ class CampusMap:
 
     def get_locations(self):
         """
-        Returns all campus locations and their coordinates.
+        Get all campus locations and their coordinates.
+
+        :return: Dictionary of location IDs to names, coordinates, and location types
         """
+
         return self.locations
 
 
     def get_destinations(self):
         """
-        Returns a dictionary of location IDs and names.
+        Get names of all campus locations.
+
+        :return: Dictionary of location IDs to their display names
         """
+
         destinations = {}
 
         for node_id, info in self.locations.items():
@@ -257,12 +279,13 @@ class CampusMap:
         """
         Finds the nearest campus location using geopy.
 
-        lat: Latitude of the given point.
-        lon: Longitude of the given point.
-        only_routable: If True, skip locations
-        that are not in the campus graph.
-
-        Returns: Nearest node ID and distance in feet.
+        :param lat: Latitude of the given point
+        :type lat: float
+        :param lon: Longitude of the given point.
+        :type lon: float
+        :param only_routable: If True, skip locations that are not in the campus graph.
+        :type only_routable: bool
+        :return: Nearest ode ID and distance in feet, or (None, 0) if none exists.
         """
 
         nearest_id = None
@@ -297,8 +320,15 @@ class CampusMap:
         """
         Finds the shortest route between two campus locations.
 
-        avoid_stairs: If True, skip paths marked as stairs.
+        :param start: Start location ID
+        :type start: str
+        :param end: Destination location ID
+        :type end: str
+        :param avoid_stairs: If True, skip paths marked as stairs
+        :type avoid_stairs: bool
+        :return: Tuple of route node IDs and the total walking distance in feet
         """
+        
         return shortest_path(
             self.graph, start, end, avoid_stairs
         )

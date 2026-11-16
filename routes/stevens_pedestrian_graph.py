@@ -1,3 +1,13 @@
+"""
+File: stevens_pedestrian_graph.py
+Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
+Date: 11/14/2026
+Description: Generates a pedestrian network graph of Stevens campus using OSM data and OSMnx.
+Reads a manually drawn campus boundary from a GeoJSON file, retrieves walkable paths within drawn boundary,
+and saves to stevens_pedestrian_graph.graphml. Serves the framework for future routing improvements (connecting
+building entrances and calculating shortest paths along the pedestrian network).
+"""
+
 
 import json
 import osmnx as ox

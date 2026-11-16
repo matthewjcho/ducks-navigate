@@ -1,3 +1,12 @@
+"""
+File: osm_client.py
+Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
+Date: 11/14/2026
+Description: Retrieves building entrance information from the OSM API, extracts entrance coordinates
+and details, and updates entrances.csv. Associates each entrance with its building using unique IDs.
+Further provides the framework for future campus routing.
+"""
+
 import pandas as pd
 import requests
 import xml.etree.ElementTree as ET
