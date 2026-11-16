@@ -14,6 +14,9 @@ import heapq
 import pandas as pd
 from geopy.distance import geodesic
 
+from building import Building
+from entrance import Entrance
+
 
 # Step 1: Load the campus graph
 def load_graph(file_path="data/network/routes.csv"):
@@ -33,7 +36,7 @@ def load_graph(file_path="data/network/routes.csv"):
     """
 
     # Read routes from CSV
-    routes = pd.read_csv(file_path)
+    routes = pd.read_csv(file_path, dtype=str, keep_default_na=False)
 
     # Empty dictionary for campus connections
     graph = {}
@@ -155,37 +158,52 @@ class CampusMap:
     campus locations.
     """
 
-    def __init__(self, routes_file="data/network/routes.csv",
-                 buildings_file="data/locations/buildings.csv",
-                 intersections_file="data/locations/intersections.csv"):
-
+    def __init__(self, routes_file="data/network/routes.csv", buildings_file="data/locations/buildings.csv", intersections_file="data/locations/intersections.csv", entrances_file="data/locations/entrances.csv"):
         # Load campus graph
         self.graph = load_graph(routes_file)
 
         # Dictionary to store campus locations
         self.locations = {}
+        self.buildings = {}
+        self.entrances = {}
 
         # Read buildings CSV
-        buildings = pd.read_csv(buildings_file)
+        buildings = pd.read_csv(buildings_file, dtype=str, keep_default_na=False)
 
         for _, row in buildings.iterrows():
+            building = Building(buildingID=row["building_id"], name=row["name"], category=row["category"], latitude=row["reference_latitude"], longitude=row["reference_longitude"])
 
-            # Skip buildings without coordinates
-            if pd.isna(row["reference_latitude"]) or pd.isna(row["reference_longitude"]):
+            self.buildings[building.buildingID] = building
+
+            # Add buildings with coordinates
+            if building.coordinates is not None:
+                self.locations[building.buildingID] = {
+                    "name": building.name,
+                    "lat": building.latitude,
+                    "lon": building.longitude,
+                    "kind": "building"
+                }
+
+        # Read entrances CSV
+        entrances = pd.read_csv(entrances_file, dtype=str, keep_default_na=False)
+
+        for _, row in entrances.iterrows():
+            buildingID = row["building_id"]
+
+            # Skip entrances without coordinates
+            if row["latitude"] == "" or row["longitude"] == "":
                 continue
+            
+            entrance = Entrance(entranceID=row["entrance_id"], latitude=row["latitude"], longitude=row["longitude"], entranceType=row["entrance_type"], access=row["access"], wheelchair=row["wheelchair_accessible"])
 
-            self.locations[row["building_id"]] = {
-                "name": row["name"],
-                "lat": float(row["reference_latitude"]),
-                "lon": float(row["reference_longitude"]),
-                "kind": "building"
-            }
+            # Associate entrance with building
+            self.buildings[buildingID].add_entrance(entrance)
+            self.entrances[entrance.entranceID] = entrance
 
         # Read intersections CSV
-        intersections = pd.read_csv(intersections_file)
+        intersections = pd.read_csv(intersections_file, dtype=str, keep_default_na=False)
 
         for _, row in intersections.iterrows():
-
             # Skip intersections without coordinates
             if pd.isna(row["latitude"]) or pd.isna(row["longitude"]):
                 continue
@@ -197,11 +215,30 @@ class CampusMap:
                 "kind": "waypoint"
             }
 
+
+    def get_building_entrances(self, buildingID):
+        """
+        Returns the entrances associated with a building.
+
+        :param buildingID: Unique building identifier
+        :type buildingID: str
+        :return: List of Entrance objects
+        """
+
+        building = self.buildings.get(buildingID)
+
+        if building is None:
+            return []
+
+        return building.entrances
+
+
     def get_locations(self):
         """
         Returns all campus locations and their coordinates.
         """
         return self.locations
+
 
     def get_destinations(self):
         """
@@ -213,6 +250,7 @@ class CampusMap:
             destinations[node_id] = info["name"]
 
         return destinations
+
 
     # Find nearest campus location using geopy
     def nearest_location(self, lat, lon, only_routable=False):
@@ -253,6 +291,7 @@ class CampusMap:
             return None, 0
 
         return nearest_id, round(shortest_distance, 2)
+
 
     def find_route(self, start, end, avoid_stairs=False):
         """
