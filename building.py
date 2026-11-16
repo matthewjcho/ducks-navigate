@@ -1,3 +1,11 @@
+"""
+File: building.py
+Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
+Date: 11/15/2026
+Description: Defines Building class that stores reference coordinates and associated entrances for campus buildings.
+Each Building object maintains a collection of Entrance objects.
+"""
+
 class Building:
     def __init__(self, buildingID, name, category, latitude, longitude):
         """
@@ -57,7 +65,7 @@ class Building:
         """
 
         # Both coordinates should exist to represent a valid location on the map
-        if self.latitude != "" and self.longitude != "":
+        if self.latitude is not None and self.longitude is not None:
             return (self.latitude, self.longitude)
 
         return None
