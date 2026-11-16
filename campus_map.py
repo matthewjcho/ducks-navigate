@@ -16,7 +16,7 @@ from geopy.distance import geodesic
 
 
 # Step 1: Load the campus graph
-def load_graph(file_path="data/routes.csv"):
+def load_graph(file_path="data/network/routes.csv"):
     """
     Reads route information from a CSV file.
 
@@ -155,9 +155,9 @@ class CampusMap:
     campus locations.
     """
 
-    def __init__(self, routes_file="data/routes.csv",
-                 buildings_file="data/buildings.csv",
-                 intersections_file="data/intersections.csv"):
+    def __init__(self, routes_file="data/network/routes.csv",
+                 buildings_file="data/locations/buildings.csv",
+                 intersections_file="data/locations/intersections.csv"):
 
         # Load campus graph
         self.graph = load_graph(routes_file)
