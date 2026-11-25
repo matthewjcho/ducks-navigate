@@ -15,7 +15,7 @@ import pandas as pd
 
 
 INPUT_JSON = "pedestrian_network.json"
-OUTPUT_CSV = "data/osm_pedestrian_edges.csv"
+OUTPUT_CSV = "data/network/osm_pedestrian_edges.csv"
 
 
 def haversine_distance_feet(lat1, lon1, lat2, lon2):
