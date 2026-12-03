@@ -1,5 +1,5 @@
 """
-File: osm_client.py
+File: generate_entrances.py
 Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
 Date: 11/14/2026
 Description: Retrieves building entrance information from the OSM API, extracts entrance coordinates

@@ -1,5 +1,5 @@
 """
-File: test_osm_client.py
+File: test_generate_entrances.py
 Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
 Date: 11/13/2026
 Description: Pytest unit tests for the OSM client. Verifies that building records are correctly
@@ -10,18 +10,21 @@ exceptions are raised when a requested building is missing.
 import xml.etree.ElementTree as ET
 import pandas as pd
 import pytest
-import osm_client
+
+from scripts.generate_entrances import (
+    extract_buildings, parse_entrances
+)
 
 
-def test_extract_buildings():
-    path = "./tests/buildings_tmp.csv"
+def test_extract_buildings(tmp_path):
+    path = tmp_path / "test_buildings.csv"
 
     pd.DataFrame([
         {"building_id": "NORTH_BUILDING", "name": "North Building", "osm_element_id": "12345"}, 
         {"building_id": "BABBIO", "name": "Babbio Center", "osm_element_id": ""},
     ]).to_csv(path, index=False)
 
-    buildings = osm_client.extract_buildings(path)
+    buildings = extract_buildings(path)
 
     assert len(buildings) == 2
     assert buildings.iloc[0]["building_id"] == "NORTH_BUILDING"
@@ -47,7 +50,7 @@ def test_parse_entrances():
         """
     
     returned = ET.fromstring(xml)
-    entrances = osm_client.parse_entrances(returned, "NORTH_BUILDING", "12345")
+    entrances = parse_entrances(returned, "NORTH_BUILDING", "12345")
 
     assert len(entrances) == 1
     assert entrances[0]["entrance_id"] == "OSM_NODE_100"
@@ -78,4 +81,4 @@ def test_parse_entrances_missing_building():
     returned = ET.fromstring(xml)
 
     with pytest.raises(ValueError, match="Building was not found"):
-        osm_client.parse_entrances(returned, "NORTH_BUILDING", "99999")
+        parse_entrances(returned, "NORTH_BUILDING", "99999")

@@ -13,12 +13,11 @@ def osm_node_id(raw_id):
     Prefix an OSM node ID so it cannot conflict with building
     or manually created waypoint IDs.
     """
+
     return f"OSM_PED_{raw_id}"
 
 
-def load_pedestrian_graph(
-        file_path="data/network/osm_pedestrian_edges.csv"
-):
+def load_pedestrian_graph(file_path="data/network/osm_pedestrian_edges.csv"):
     """
     Load the generated OSM pedestrian edge CSV.
 
@@ -42,30 +41,20 @@ def load_pedestrian_graph(
             }
     """
 
-    edges = pd.read_csv(
-        file_path,
-        dtype=str,
-        keep_default_na=False
-    )
+    edges = pd.read_csv(file_path, dtype=str, keep_default_na=False)
 
     graph = {}
     locations = {}
 
     for _, row in edges.iterrows():
 
-        start_id = osm_node_id(
-            row["start_osm_node_id"]
-        )
+        start_id = osm_node_id(row["start_osm_node_id"])
 
-        end_id = osm_node_id(
-            row["end_osm_node_id"]
-        )
+        end_id = osm_node_id(row["end_osm_node_id"])
 
         distance = float(row["distance_ft"])
 
-        has_stairs = (
-            row["steps"].strip().lower() == "yes"
-        )
+        has_stairs = (row["steps"].strip().lower() == "yes")
 
         # Create graph nodes if needed
         if start_id not in graph:
@@ -101,7 +90,6 @@ def load_pedestrian_graph(
     return graph, locations
 
 
-
 def nearest_pedestrian_node(latitude, longitude, pedestrian_locations):
     """
     Finds the closest OSM pedestrian node to a set of coordinates.
@@ -116,10 +104,7 @@ def nearest_pedestrian_node(latitude, longitude, pedestrian_locations):
 
     for node_id, info in pedestrian_locations.items():
 
-        distance = geodesic(
-            (latitude, longitude),
-            (info["lat"], info["lon"])
-        ).feet
+        distance = geodesic((latitude, longitude), (info["lat"], info["lon"])).feet
 
         if distance < nearest_distance:
             nearest_distance = distance
@@ -128,12 +113,7 @@ def nearest_pedestrian_node(latitude, longitude, pedestrian_locations):
     return nearest_id, round(nearest_distance, 2)
 
 
-def nearest_node_from_set(
-        latitude,
-        longitude,
-        pedestrian_locations,
-        allowed_nodes
-):
+def nearest_node_from_set(latitude, longitude, pedestrian_locations, allowed_nodes):
     """
     Finds the closest pedestrian node that is contained
     in a specified set of allowed graph nodes.
@@ -149,10 +129,7 @@ def nearest_node_from_set(
 
         info = pedestrian_locations[node_id]
 
-        distance = geodesic(
-            (latitude, longitude),
-            (info["lat"], info["lon"])
-        ).feet
+        distance = geodesic((latitude, longitude), (info["lat"], info["lon"])).feet
 
         if distance < nearest_distance:
             nearest_distance = distance
@@ -167,10 +144,7 @@ if __name__ == "__main__":
 
     print("Pedestrian nodes:", len(graph))
 
-    edge_count = sum(
-        len(neighbors)
-        for neighbors in graph.values()
-    ) // 2
+    edge_count = sum(len(neighbors) for neighbors in graph.values()) // 2
 
     print("Pedestrian edges:", edge_count)
 
