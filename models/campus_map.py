@@ -13,9 +13,9 @@ import heapq
 import pandas as pd
 from geopy.distance import geodesic
 
-from building import Building
-from entrance import Entrance
-from pedestrian_network import (
+from models.building import Building
+from models.entrance import Entrance
+from scripts.pedestrian_network import (
     load_pedestrian_graph,
     nearest_pedestrian_node
 )
