@@ -14,7 +14,7 @@ import folium
 import streamlit as st
 from streamlit_folium import st_folium
 
-from models.campus_map import CampusMap
+from routing.campus_map import CampusMap
 
 STEVENS_CENTER = (40.7443, -74.0255)
 MAP_ZOOM = 17
