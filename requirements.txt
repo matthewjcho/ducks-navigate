@@ -5,5 +5,3 @@ folium
 streamlit-folium
 geopy
 pytest
-osmnx
-scikit-learn

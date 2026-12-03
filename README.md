@@ -8,31 +8,27 @@ Ducks Navigate! is a campus walking-route planner for Stevens Institute of Techn
 
 ---
 
-## Milestone Status (November 2026)
+## Current Status (December 2026)
 
-For the milestone submission, our application features a functional prototype routing system based on a smaller, team-maintained network of campus buildings and walkway intersections.
+Ducks Navigate! integrates the team-maintained campus routes with OpenStreetMap (OSM) pedestrian-network data exported through Overpass.
 
-It currently supports:
+The application supports:
 
 - An interactive campus map developed using Streamlit and Folium (AI used).
-- Starting location and destination selection.
+- Starting location and destination selection, including map-click selection.
 - Shortest-path calculations using a custom implementation of Dijkstra's algorithm.
 - Route visualization, estimated walking distance, and travel time.
 - Building and entrance data stored using object-oriented Python classes.
+- Routing through connected building entrances and pedestrian nodes, with manual and supplemental connections where available.
 - Display of mapped entrances associated with selected buildings.
 - Unit tests using pytest.
 
-We have also begun developing an improved routing system using **OpenStreetMap (OSM)** and **OSMnx**. This system uses a pedestrian network generated within a manually drawn Stevens campus boundary. Building entrances have been identified and associated with their respective buildings to support future navigation to specific entrance locations.
-
-**The updated pedestrian-network routing algorithm has not yet been integrated into the milestone application.** We have retained the existing CSV-based Dijkstra implementation to provide a functional routing prototype.
-
 ### Current Limitations
 
-- Route coverage is limited to the buildings and waypoints connected in the existing routing dataset.
-- Current routes are preliminary and may not precisely follow real campus walkways.
-- Mapped entrances are displayed for reference but are not yet used as routing endpoints.
-- The **Avoid stairs** option is available, but the existing route dataset does not contain verified stair information.
-- Directions currently identify route waypoints rather than providing detailed turn-by-turn navigation.
+- Some entrance connections and supplemental paths are approximations and have not been verified on campus.
+- Not all locations have mapped entrances or verified connections.
+- The **Avoid stairs** option filters edges explicitly tagged as stairs; it does not guarantee a stair-free or wheelchair-accessible route.
+- Directions identify named route locations rather than providing detailed turn-by-turn navigation.
 
 ---
 
@@ -48,7 +44,6 @@ The project uses several Python libraries, including:
 - **pandas:** Reading and processing campus datasets.
 - **geopy:** Calculating geographic distances between locations.
 - **requests:** Retrieving data from the OpenStreetMap API.
-- **OSMnx:** Generating pedestrian-network graphs from OpenStreetMap data.
 - **pytest:** Unit testing.
 
 ## Installation
@@ -136,44 +131,45 @@ If no route exists between the selected locations, the application displays a co
 
 ## How It Works
 
-### Current Milestone Routing System
-
-The current application uses a manually defined network of buildings and pedestrian waypoints.
+### Routing System
 
 1. `CampusMap` loads building information, entrance records, intersection coordinates, and route connections from CSV files.
 2. Building information is stored in `Building` objects, while entrance information is stored in `Entrance` objects.
 3. Each building maintains a collection of its associated entrances.
-4. Campus route connections are stored in a graph, with distances in feet assigned to the edges.
-5. When a user requests a route, our implementation of **Dijkstra's shortest-path algorithm** identifies the shortest path through the connected graph.
-6. The GUI displays the calculated route and provides the estimated walking distance and travel time.
+4. `pedestrian_network.py` loads the OSM pedestrian-edge CSV and provides pedestrian-node coordinates. `CampusMap` combines those edges with the manual routes and connects nearby building entrances.
+5. When a user requests a route, our implementation of **Dijkstra's shortest-path algorithm** identifies the shortest path through the connected graph, optionally avoiding edges tagged as stairs and preventing unrelated buildings from serving as intermediate nodes.
+6. The GUI displays the calculated route, its mapped entrances, and the estimated walking distance and travel time.
 
-The current routing algorithm operates on building reference points and manually defined waypoints. The entrance objects are used to organize and display building entrance information but are not yet connected to the routing graph.
+### Data Preparation
 
-### Pedestrian-Network Development
+The runtime pedestrian dataset is `data/network/osm_pedestrian_edges.csv`. It is generated from the Overpass JSON export, `pedestrian_network.json`.
 
-To improve route accuracy, we have begun developing a new routing system based on actual pedestrian paths obtained from OpenStreetMap.
+To regenerate the pedestrian-edge dataset from the existing raw export, run from the repository root:
 
-This work includes:
+```bash
+python convert_osm_json_to_edges.py
+```
 
-- Creating a manually defined Stevens campus boundary using GeoJSON.
-- Retrieving pedestrian walkways within the specified boundary using OSMnx.
-- Generating and storing a pedestrian network as a GraphML file.
-- Retrieving mapped building entrances using the OpenStreetMap API.
-- Associating entrances with their corresponding buildings using unique identifiers.
-- Preparing the pedestrian graph for entrance-based shortest-path routing.
+To retrieve and update mapped building entrances from the OpenStreetMap API (requires network access), run:
 
-The generated graph is stored in:
+```bash
+python osm_client.py
+```
 
-`data/network/stevens_pedestrian_graph.graphml`
+Review changes to generated datasets before committing them. The manually drawn campus boundary at `data/network/stevens_boundary_polygon.geojson` is retained as reference data; the current runtime loader does not enforce that boundary.
 
-The improved routing system will eventually replace the current manually defined waypoint graph.
+The earlier OSMnx GraphML generation experiment has been retired in favor of the integrated Overpass/CSV routing pipeline.
+
+### Testing
+
+From the repository root:
+
+```bash
+python -m pytest -v
+```
 
 ### Planned Improvements
 
-For the final submission, we plan to:
-
-- Complete the connection of building entrance nodes to the pedestrian network.
-- Modify Dijkstra's algorithm to calculate routes between entrances using the new graph.
-- Identify the shortest walking route across available building entrances.
-- Display routes that more closely follow actual mapped pedestrian walkways.
+- Validate entrance access restrictions and supplemental connections.
+- Improve pedestrian-network coverage and verify campus-boundary compliance.
 - Improve accessibility filtering where reliable route attributes are available.

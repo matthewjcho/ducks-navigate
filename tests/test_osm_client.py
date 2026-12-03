@@ -13,8 +13,8 @@ import pytest
 import osm_client
 
 
-def test_extract_buildings():
-    path = "./tests/buildings_tmp.csv"
+def test_extract_buildings(tmp_path):
+    path = tmp_path / "buildings_tmp.csv"
 
     pd.DataFrame([
         {"building_id": "NORTH_BUILDING", "name": "North Building", "osm_element_id": "12345"}, 
