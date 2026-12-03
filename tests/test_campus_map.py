@@ -1,8 +1,7 @@
-
 """
 File: test_campus_map.py
 Author: Sandhya Gottimukkala
-Date: 11/15/2026
+Date: 12/03/2026
 Description: Unit tests for campus graph loading,
 Dijkstra's shortest path, CampusMap routing,
 and avoiding stairs.
@@ -177,7 +176,7 @@ def test_nearest_location_babbio():
     assert distance == 0
 
 
-# Test 12: Skip locations without routes
+# Test 12: Nearest routable location is part of the route graph
 def test_nearest_routable_location():
     campus = CampusMap()
 
@@ -189,7 +188,6 @@ def test_nearest_routable_location():
         only_routable=True
     )
 
-    assert node_id != "PALMER_HALL"
     assert node_id in campus.graph
     assert distance >= 0
 

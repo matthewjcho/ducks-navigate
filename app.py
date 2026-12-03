@@ -4,7 +4,8 @@ Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
 Date: 11/15/2026
 Description: Streamlit GUI for Ducks Navigate! Shows an interactive campus
 map, lets users select a route, and displays mapped entrances for the selected
-buildings. Routing still uses the milestone's CSV-based Dijkstra algorithm.
+buildings. Dijkstra routing combines manual campus routes with the OSM
+pedestrian network and mapped entrance connections.
 
 Run with: python -m streamlit run app.py
 """
@@ -56,12 +57,13 @@ def show_header():
         st.markdown(
             "1. Choose a **start** and **destination** in the sidebar, or click the "
             "map. Use **Clicking the map sets** to choose which one a click changes.\n"
-            "2. Click **Find Route** to draw the milestone route.\n"
+            "2. Click **Find Route** to draw the shortest available walking route.\n"
             "3. Check **Avoid stairs** to skip routes tagged as containing stairs.\n"
             "4. Switch **units**, set your **walking speed**, or toggle "
             "**Show all campus points** anytime.\n"
             "5. Orange circles show mapped entrances at the selected buildings. "
-            "These are not yet connected to the displayed route.\n"
+            "Entrances on the calculated route are identified in their tooltips. "
+            "Some connections are preliminary and not fully verified.\n"
             "6. Click **Clear** to reset and try another route."
         )
 
@@ -102,7 +104,7 @@ def show_sidebar(destinations):
 
 
 def build_map(locations, path, show_all, clicked_point=None, selected_entrances=None):
-    """Create the Folium map with milestone routes and selected entrances."""
+    """Draw pedestrian route geometry, named locations and selected Entrance objects."""
     campus_map = folium.Map(location=STEVENS_CENTER, zoom_start=MAP_ZOOM)
 
     if clicked_point:
@@ -113,52 +115,121 @@ def build_map(locations, path, show_all, clicked_point=None, selected_entrances=
 
     # Show buildings and waypoint markers when requested.
     if show_all:
+
         for node_id, info in locations.items():
+
+            # Do not show locations already included in the route
             if node_id in path:
                 continue
 
+            # Hide internal OSM routing nodes and entrances
+            if info["kind"] in ("pedestrian", "entrance"):
+                continue
+
+            # Buildings get regular map markers
             if info["kind"] == "building":
+
                 folium.Marker(
-                    (info["lat"], info["lon"]), tooltip=info["name"],
-                    icon=folium.Icon(color="gray", icon="building", prefix="fa")
+                    (info["lat"], info["lon"]),
+                    tooltip=info["name"],
+                    icon=folium.Icon(
+                        color="gray",
+                        icon="building",
+                        prefix="fa"
+                    )
                 ).add_to(campus_map)
-            else:
+
+            # Manual campus waypoints get small dots
+            elif info["kind"] == "waypoint":
+
                 folium.CircleMarker(
-                    (info["lat"], info["lon"]), radius=4,
-                    tooltip=info["name"], color="gray", fill=True
+                    (info["lat"], info["lon"]),
+                    radius=4,
+                    tooltip=info["name"],
+                    color="gray",
+                    fill=True
                 ).add_to(campus_map)
 
-    # Display the current CSV-backed route and its named stops.
+    # ---------------------------------------------------------
+    # Draw route
+    # ---------------------------------------------------------
     points = []
-    for index, node_id in enumerate(path):
-        info = locations[node_id]
-        point = (info["lat"], info["lon"])
-        points.append(point)
 
+    # Building-to-entrance edges are virtual, zero-distance connections.
+    # Omit these building reference points from the walking polyline only.
+    # Keep real building markers and manual/fallback route segments.
+    geometry_path = list(path)
+    if (len(geometry_path) >= 2
+            and locations[geometry_path[0]]["kind"] == "building"
+            and locations[geometry_path[1]]["kind"] == "entrance"):
+        geometry_path = geometry_path[1:]
+    if (len(geometry_path) >= 2
+            and locations[geometry_path[-1]]["kind"] == "building"
+            and locations[geometry_path[-2]]["kind"] == "entrance"):
+        geometry_path = geometry_path[:-1]
+
+    for node_id in geometry_path:
+        info = locations[node_id]
+        points.append((info["lat"], info["lon"]))
+
+    for index, node_id in enumerate(path):
+
+        info = locations[node_id]
+
+        point = (
+            info["lat"],
+            info["lon"]
+        )
+
+        # But do not create visible markers for every internal
+        # pedestrian or entrance node.
+        if info["kind"] in ("pedestrian", "entrance"):
+            continue
+
+        # Start marker
         if index == 0:
             color = "green"
+
+        # Destination marker
         elif index == len(path) - 1:
             color = "red"
+
+        # Human-readable intermediate campus waypoint
         else:
             color = "blue"
 
         folium.Marker(
-            point, tooltip=info["name"], popup=info["name"],
+            point,
+            tooltip=info["name"],
+            popup=info["name"],
             icon=folium.Icon(color=color)
         ).add_to(campus_map)
 
+    # Draw the route using the pedestrian and entrance coordinates
     if len(points) >= 2:
-        folium.PolyLine(points, weight=6, opacity=0.85).add_to(campus_map)
-        campus_map.fit_bounds(points, padding=(40, 40))
 
-    # Show Entrance objects for the selected start and destination buildings.
-    # These markers are informational; they are not yet routing endpoints.
+        folium.PolyLine(
+            points,
+            weight=6,
+            opacity=0.85
+        ).add_to(campus_map)
+
+        campus_map.fit_bounds(
+            points,
+            padding=(40, 40)
+        )
+
+    # Display Entrance objects associated with the selected buildings.
+    # Identify entrances actually used by the calculated route.
     for entrance in selected_entrances or []:
         entrance_type = entrance.entranceType
         if not entrance_type or entrance_type.lower() == "yes":
             entrance_type = "Mapped entrance"
         else:
             entrance_type = f"{entrance_type.capitalize()} entrance"
+
+        if entrance.entranceID in path:
+            entrance_type += " (used by route)"
 
         folium.CircleMarker(
             location=entrance.coordinates,
@@ -171,6 +242,12 @@ def build_map(locations, path, show_all, clicked_point=None, selected_entrances=
         ).add_to(campus_map)
 
     return campus_map
+
+def nearest_destination(campus, lat, lon):
+    """Find the nearest connected location that appears in the dropdowns."""
+    return campus.nearest_location(
+        lat, lon, only_routable=True, selectable_only=True
+    )
 
 
 def handle_map_click(campus, map_data):
@@ -186,8 +263,11 @@ def handle_map_click(campus, map_data):
     st.session_state["last_click"] = point
     st.session_state["show_click"] = True
 
-    node_id, distance_ft = campus.nearest_location(
-        point[0], point[1], only_routable=True
+    # Snap only to routable locations that can be selected in the sidebar
+    node_id, distance_ft = nearest_destination(
+        campus,
+        point[0],
+        point[1]
     )
     if node_id is None:
         return
@@ -199,18 +279,58 @@ def handle_map_click(campus, map_data):
     st.rerun()
 
 
-def show_directions(locations, path, distance_ft, unit, speed, avoided_stairs):
-    """Display the route, distance, estimated walking time, and named stops."""
-    names = [locations[node_id]["name"] for node_id in path]
-    stairs_note = "  \n*Stair filter enabled (path data not fully verified).*" if avoided_stairs else ""
+def show_directions(
+        locations,
+        path,
+        distance_ft,
+        unit,
+        speed,
+        avoided_stairs
+):
+    """
+    Show a readable route summary.
+
+    Internal OSM pedestrian nodes and entrance nodes are
+    hidden from the written directions.
+    """
+
+    names = []
+
+    for node_id in path:
+
+        info = locations[node_id]
+
+        # Do not show internal routing nodes
+        if info["kind"] in ("pedestrian", "entrance"):
+            continue
+
+        names.append(info["name"])
+
+    stairs_note = (
+        "  \n*Stair filter enabled (path data not fully verified).*"
+        if avoided_stairs
+        else ""
+    )
 
     st.success(
         f"**Route:** {' → '.join(names)}  \n"
-        f"**Total distance:** {format_distance(distance_ft, unit)}  \n"
-        f"**Walking time:** {format_walk_time(distance_ft, speed)} "
-        f"({speed.lower()} pace){stairs_note}"
+        f"**Total distance:** "
+        f"{format_distance(distance_ft, unit)}  \n"
+        f"**Walking time:** "
+        f"{format_walk_time(distance_ft, speed)} "
+        f"({speed.lower()} pace)"
+        f"{stairs_note}"
     )
-    st.markdown("\n".join(f"{step}. {name}" for step, name in enumerate(names, start=1)))
+
+    st.markdown(
+        "\n".join(
+            f"{step}. {name}"
+            for step, name in enumerate(
+                names,
+                start=1
+            )
+        )
+    )
 
 
 def main():
@@ -220,10 +340,16 @@ def main():
 
     campus = load_campus()
     locations = campus.get_locations()
+    destinations = campus.get_destinations()
+
+    if not destinations:
+        st.error("No selectable campus locations are available.")
+        return
 
     if "pending_choice" in st.session_state:
         target, node_id = st.session_state.pop("pending_choice")
-        st.session_state[target] = node_id
+        if node_id in destinations:
+            st.session_state[target] = node_id
 
     if "snap_message" in st.session_state:
         target, node_id, snap_ft = st.session_state.pop("snap_message")
@@ -235,12 +361,18 @@ def main():
         )
 
     (start, end, unit, show_all, speed, avoid_stairs,
-     find, clear) = show_sidebar(campus.get_destinations())
+     find, clear) = show_sidebar(destinations)
 
     # Fetch the Entrance objects for each selected building (if applicable).
     selected_entrances = list(campus.get_building_entrances(start))
     if end != start:
         selected_entrances += campus.get_building_entrances(end)
+
+    # Clear a stale route when the selected endpoints or stair filter change.
+    route_request = (start, end, avoid_stairs)
+    if st.session_state.get("route_request") != route_request:
+        st.session_state.pop("route", None)
+    st.session_state["route_request"] = route_request
 
     if clear:
         st.session_state.pop("route", None)
@@ -278,7 +410,7 @@ def main():
         target_label = st.session_state.get("click_target", "Start").lower()
         st.caption(
             f"Tip: click an empty spot on the map to set your {target_label} "
-            "to the nearest connected point."
+            "to the nearest connected, selectable location."
         )
         clicked_point = (
             st.session_state.get("last_click")

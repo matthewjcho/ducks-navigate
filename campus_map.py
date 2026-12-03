@@ -15,7 +15,10 @@ from geopy.distance import geodesic
 
 from building import Building
 from entrance import Entrance
-
+from pedestrian_network import (
+    load_pedestrian_graph,
+    nearest_pedestrian_node
+)
 
 # Step 1: Load the campus graph
 def load_graph(file_path="data/network/routes.csv"):
@@ -68,7 +71,7 @@ def load_graph(file_path="data/network/routes.csv"):
 
 
 # Step 2: Find the shortest path using Dijkstra's algorithm
-def shortest_path(graph, start, end, avoid_stairs=False):
+def shortest_path(graph, start, end, avoid_stairs=False, forbidden_intermediate=None):
     """
     Finds the shortest path between two campus locations using Dijkstra's algorithm.
 
@@ -79,6 +82,7 @@ def shortest_path(graph, start, end, avoid_stairs=False):
     :param end: Destination location ID
     :type end: str
     :param avoid_stairs: If True, skip edges marked as containing stairs
+    :param forbidden_intermediate: Node IDs that cannot be intermediate stops
     :return: A list of route node IDs and the total distance in feet; ([], 0) if unreachable
     """
 
@@ -120,8 +124,13 @@ def shortest_path(graph, start, end, avoid_stairs=False):
         # Check connected neighbors
         for neighbor, edge_distance, has_stairs in graph[current_node]:
 
-            # Skip paths with stairs if requested
+            # Skip stairs if requested
             if avoid_stairs and has_stairs:
+                continue
+
+            # Do not route THROUGH other buildings.
+            # The start and destination buildings are still allowed.
+            if (forbidden_intermediate and neighbor in forbidden_intermediate and neighbor != end):
                 continue
 
             new_distance = current_distance + edge_distance
@@ -157,41 +166,40 @@ class CampusMap:
     Loads campus routes, buildings, and intersections
     from CSV files and finds shortest routes between
     campus locations. Building and Entrance objects hold the location data
-    while the CSV graph is used for the current Dijkstra routing implementation.
+    while manual and OSM pedestrian edges support Dijkstra routing.
     """
 
-    def __init__(self, routes_file="data/network/routes.csv", buildings_file="data/locations/buildings.csv", intersections_file="data/locations/intersections.csv", entrances_file="data/locations/entrances.csv"):
-        # Load campus graph
-        """
-        Loads routing graph and creates building and entrance objects.
+    def __init__(self, routes_file="data/network/routes.csv", buildings_file="data/locations/buildings.csv", intersections_file="data/locations/intersections.csv", entrances_file="data/locations/entrances.csv", pedestrian_file="data/network/osm_pedestrian_edges.csv"):
+        """Load location objects, manual routes, and the OSM pedestrian network.
 
-        :param routes_file: CSV path containing milestone route connections
-        :type routes_file: str or pathlib.Path
+        :param routes_file: CSV path containing manual route connections
         :param buildings_file: CSV path containing building details and coordinates
-        :type buildings_file: str or pathlib.Path
         :param intersections_file: CSV path containing named campus waypoints
-        :type intersections_file: str or pathlib.Path
         :param entrances_file: CSV path containing entrances associated with buildings
-        :type entrances_file: str or pathlib.Path
+        :param pedestrian_file: CSV path containing OSM pedestrian edges
         """
-        
-        # Load campus graph
+
+        # Load the existing manual campus graph.
         self.graph = load_graph(routes_file)
 
-        # Dictionary to store campus locations
+        # Merge OSM pedestrian edges into the existing graph.
+        pedestrian_graph, pedestrian_locations = load_pedestrian_graph(pedestrian_file)
+        for node_id, neighbors in pedestrian_graph.items():
+            self.graph.setdefault(node_id, []).extend(neighbors)
+
+        # Keep the domain objects and the GUI location dictionary separate.
         self.locations = {}
         self.buildings = {}
         self.entrances = {}
+        self.locations.update(pedestrian_locations)
 
-        # Read buildings CSV
+        # Create Building objects, including buildings without reference coordinates.
         buildings = pd.read_csv(buildings_file, dtype=str, keep_default_na=False)
-
+        
         for _, row in buildings.iterrows():
             building = Building(buildingID=row["building_id"], name=row["name"], category=row["category"], latitude=row["reference_latitude"], longitude=row["reference_longitude"])
-
             self.buildings[building.buildingID] = building
 
-            # Add buildings with coordinates
             if building.coordinates is not None:
                 self.locations[building.buildingID] = {
                     "name": building.name,
@@ -200,28 +208,55 @@ class CampusMap:
                     "kind": "building"
                 }
 
-        # Read entrances CSV
+        # Create Entrance objects and connect them to their buildings and the graph.
         entrances = pd.read_csv(entrances_file, dtype=str, keep_default_na=False)
+        MAX_CONNECTION_DISTANCE_FT = 100
 
         for _, row in entrances.iterrows():
-            buildingID = row["building_id"]
+            building_id = row["building_id"]
+            building = self.buildings.get(building_id)
 
-            # Skip entrances without coordinates
-            if row["latitude"] == "" or row["longitude"] == "":
+            if building is None or row["latitude"] == "" or row["longitude"] == "":
                 continue
-            
+
             entrance = Entrance(entranceID=row["entrance_id"], latitude=row["latitude"], longitude=row["longitude"], entranceType=row["entrance_type"], access=row["access"], wheelchair=row["wheelchair_accessible"])
+            entrance_id = entrance.entranceID
+            building.add_entrance(entrance)
+            self.entrances[entrance_id] = entrance
 
-            # Associate entrance with building
-            self.buildings[buildingID].add_entrance(entrance)
-            self.entrances[entrance.entranceID] = entrance
+            # Expose entrance coordinates in the format consumed by app.py.
+            self.locations[entrance_id] = {
+                "name": f"{building.name} entrance",
+                "lat": entrance.latitude,
+                "lon": entrance.longitude,
+                "kind": "entrance"
+            }
 
-        # Read intersections CSV
+            # Preserve the PR's requirement for a mappable building endpoint.
+            if building_id not in self.locations:
+                continue
+
+            nearest_osm_id, connection_distance = nearest_pedestrian_node(
+                entrance.latitude, entrance.longitude, pedestrian_locations
+            )
+
+            # Preserve the PR's 100-foot entrance connection threshold.
+            if (nearest_osm_id is not None and connection_distance <= MAX_CONNECTION_DISTANCE_FT):
+                self.graph.setdefault(entrance_id, [])
+                self.graph.setdefault(building_id, [])
+
+                # Add bidirectional entrance-to-pedestrian connections.
+                self.graph[entrance_id].append((nearest_osm_id, connection_distance, False))
+                self.graph[nearest_osm_id].append((entrance_id, connection_distance, False))
+
+                # Logical building-to-entrance edges select routing endpoints.
+                self.graph[building_id].append((entrance_id, 0.0, False))
+                self.graph[entrance_id].append((building_id, 0.0, False))
+
+        # Load named manual campus intersections and waypoints.
         intersections = pd.read_csv(intersections_file, dtype=str, keep_default_na=False)
-
         for _, row in intersections.iterrows():
-            # Skip intersections without coordinates
-            if pd.isna(row["latitude"]) or pd.isna(row["longitude"]):
+            if row["latitude"] == "" or row["longitude"] == "":
                 continue
 
             self.locations[row["intersection_id"]] = {
@@ -230,6 +265,101 @@ class CampusMap:
                 "lon": float(row["longitude"]),
                 "kind": "waypoint"
             }
+
+        # ---------------------------------------------------------
+        # 7. Fallback routing connections
+        # ---------------------------------------------------------
+        # Some buildings do not have usable OSM entrances.
+        # These connect those buildings to nearby known pedestrian nodes.
+
+        fallback_connections = {
+            "GRIFFITH_BUILDING": (
+                "OSM_PED_293830881",
+                108.44
+            ),
+
+            "RUESTERHOLZ_ADMISSIONS_CENTER": (
+                "OSM_PED_6969662562",
+                119.38
+            ),
+
+            "STUDENT_WELLNESS_CENTER": (
+                "OSM_PED_6969662638",
+                21.06
+            ),
+
+            "LORE_EL_CENTER": (
+                "OSM_PED_6751703887",
+                101.13
+            ),
+
+            "TENNIS_OFFICE": (
+                "OSM_PED_6764270033",
+                113.50
+            )
+        }
+
+        for building_id, connection in fallback_connections.items():
+
+            pedestrian_node, distance = connection
+
+            # Only create the connection if both locations exist
+            if (building_id in self.locations and pedestrian_node in self.graph):
+
+                # Create building graph node if necessary
+                if building_id not in self.graph:
+                    self.graph[building_id] = []
+
+                # Building -> pedestrian network
+                self.graph[building_id].append(
+                    (
+                        pedestrian_node,
+                        distance,
+                        False
+                    )
+                )
+
+                # Pedestrian network -> building
+                self.graph[pedestrian_node].append(
+                    (
+                        building_id,
+                        distance,
+                        False
+                    )
+                )
+
+        # ---------------------------------------------------------
+        # 8. Hoxie House disconnected-network bridge
+        # ---------------------------------------------------------
+        # Hoxie already has a real OSM entrance,
+        # but its local OSM path is disconnected from the
+        # main campus pedestrian network.
+
+        hoxie_entrance = "OSM_NODE_5726893877"
+        hoxie_main_node = "OSM_PED_6969662551"
+        hoxie_bridge_distance = 107.58
+
+        if (
+                hoxie_entrance in self.graph
+                and hoxie_main_node in self.graph
+        ):
+            # Hoxie entrance -> main pedestrian network
+            self.graph[hoxie_entrance].append(
+                (
+                    hoxie_main_node,
+                    hoxie_bridge_distance,
+                    False
+                )
+            )
+
+            # Main pedestrian network -> Hoxie entrance
+            self.graph[hoxie_main_node].append(
+                (
+                    hoxie_entrance,
+                    hoxie_bridge_distance,
+                    False
+                )
+            )
 
 
     def get_building_entrances(self, buildingID):
@@ -260,120 +390,44 @@ class CampusMap:
 
 
     def get_destinations(self):
-        """
-        Get names of all campus locations.
-
-        :return: Dictionary of location IDs to their display names
-        """
-
+        """Return selectable buildings and named waypoints, not internal nodes."""
         destinations = {}
-
         for node_id, info in self.locations.items():
-            destinations[node_id] = info["name"]
-
+            if info["kind"] in ("building", "waypoint"):
+                destinations[node_id] = info["name"]
         return destinations
 
 
-    # Find nearest campus location using geopy
-    def nearest_location(self, lat, lon, only_routable=False):
-        """
-        Finds the nearest campus location using geopy.
+    def nearest_location(self, lat, lon, only_routable=False, selectable_only=False):
+        """Return the nearest location ID and distance in feet.
 
-        :param lat: Latitude of the given point
-        :type lat: float
-        :param lon: Longitude of the given point.
-        :type lon: float
-        :param only_routable: If True, skip locations that are not in the campus graph.
-        :type only_routable: bool
-        :return: Nearest ode ID and distance in feet, or (None, 0) if none exists.
+        :param only_routable: Skip locations not in the graph
+        :param selectable_only: Restrict results to GUI dropdown options
         """
 
         nearest_id = None
         shortest_distance = float("inf")
+        selectable = self.get_destinations() if selectable_only else None
 
-        # Check all campus locations
         for node_id, info in self.locations.items():
-
-            # Skip locations without routes when requested
-            if only_routable and node_id not in self.graph:
+            if only_routable and not self.graph.get(node_id):
+                continue
+            if selectable is not None and node_id not in selectable:
                 continue
 
-            # Calculate geographical distance
-            distance = geodesic(
-                (lat, lon),
-                (info["lat"], info["lon"])
-            ).feet
-
-            # Check if this location is closer
+            distance = geodesic((lat, lon), (info["lat"], info["lon"])).feet
             if distance < shortest_distance:
                 shortest_distance = distance
                 nearest_id = node_id
 
-        # Return empty result if no locations exist
         if nearest_id is None:
             return None, 0
-
         return nearest_id, round(shortest_distance, 2)
 
 
     def find_route(self, start, end, avoid_stairs=False):
-        """
-        Finds the shortest route between two campus locations.
-
-        :param start: Start location ID
-        :type start: str
-        :param end: Destination location ID
-        :type end: str
-        :param avoid_stairs: If True, skip paths marked as stairs
-        :type avoid_stairs: bool
-        :return: Tuple of route node IDs and the total walking distance in feet
-        """
-        
+        """Find the shortest route without using unrelated buildings as shortcuts."""
+        forbidden_buildings = set(self.buildings) - {start, end}
         return shortest_path(
-            self.graph, start, end, avoid_stairs
+            self.graph, start, end, avoid_stairs, forbidden_intermediate=forbidden_buildings
         )
-
-
-# Step 4: Test the campus map
-if __name__ == "__main__":
-    graph = load_graph()
-
-    # Test 1: Babbio to Peirce + Morton
-    path, distance = shortest_path(
-        graph, "BABBIO", "WP_PEIRCE_MORTON"
-    )
-
-    print("Test 1: Babbio to Peirce + Morton")
-    print("Shortest Path:", path)
-    print("Total Distance:", distance, "ft")
-
-    # Test 2: Howe to Gateway
-    path, distance = shortest_path(
-        graph, "HOWE", "GATEWAY"
-    )
-
-    print()
-    print("Test 2: Howe to Gateway")
-    print("Shortest Path:", path)
-    print("Total Distance:", distance, "ft")
-
-    # Test 3: CampusMap class
-    campus = CampusMap()
-
-    print()
-    print("Test 3: CampusMap")
-    print(len(campus.get_locations()), "locations")
-    print(campus.get_destinations())
-    print(campus.find_route("BABBIO", "WP_PEIRCE_MORTON"))
-
-    # Test 4: Find nearest campus location using geopy
-    babbio = campus.get_locations()["BABBIO"]
-
-    nearest_id, distance = campus.nearest_location(
-        babbio["lat"], babbio["lon"]
-    )
-
-    print()
-    print("Test 4: Nearest Campus Location")
-    print("Nearest Location:", nearest_id)
-    print("Distance:", distance, "ft")
