@@ -14,12 +14,13 @@ import math
 import pandas as pd
 
 
-INPUT_JSON = "pedestrian_network.json"
+INPUT_JSON = "data/raw/pedestrian_network.json"
 OUTPUT_CSV = "data/network/osm_pedestrian_edges.csv"
 
 
 def haversine_distance_feet(lat1, lon1, lat2, lon2):
     """Return straight-line surface distance between two coordinates in feet."""
+    
     earth_radius_m = 6371000.0
 
     lat1 = math.radians(float(lat1))
@@ -31,8 +32,7 @@ def haversine_distance_feet(lat1, lon1, lat2, lon2):
     dlon = lon2 - lon1
 
     a = (
-        math.sin(dlat / 2) ** 2
-        + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+        math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
     )
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
@@ -82,9 +82,7 @@ def main():
             if None in (start_lat, start_lon, end_lat, end_lon):
                 continue
 
-            distance_ft = haversine_distance_feet(
-                start_lat, start_lon, end_lat, end_lon
-            )
+            distance_ft = haversine_distance_feet(start_lat, start_lon, end_lat, end_lon)
 
             rows.append({
                 "edge_id": f"OSM_EDGE_{edge_number:05d}",

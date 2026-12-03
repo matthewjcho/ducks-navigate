@@ -11,17 +11,14 @@ center_lon = edges["start_longitude"].mean()
 print("Average latitude:", center_lat)
 print("Average longitude:", center_lon)
 
-m = folium.Map(
-    location=[center_lat, center_lon],
-    zoom_start=17,
-    tiles=None
-)
+m = folium.Map(location=[center_lat, center_lon], zoom_start=17, tiles=None)
 
 folium.TileLayer(
     tiles="https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
     attr="OpenStreetMap contributors, Tiles style by Humanitarian OpenStreetMap Team",
     name="OpenStreetMap HOT"
 ).add_to(m)
+
 # Draw only the first 200 edges so the test stays fast
 for _, row in edges.head(200).iterrows():
 
