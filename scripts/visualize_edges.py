@@ -11,8 +11,13 @@ Date: 11/15/2026
 import pandas as pd
 import folium
 
+<<<<<<< HEAD
 #loading the generated pedestrian edges
 edges = pd.read_csv("data/osm_pedestrian_edges.csv")
+=======
+# Load the generated pedestrian edges
+edges = pd.read_csv("data/network/osm_pedestrian_edges.csv")
+>>>>>>> bf52b39 (fix(scripts): update file access and DataFrame iteration)
 
 #center map using the average of the start coordinates
 center_lat = edges["start_latitude"].mean()
@@ -29,9 +34,16 @@ folium.TileLayer(
     attr="OpenStreetMap contributors, Tiles style by Humanitarian OpenStreetMap Team",
     name="OpenStreetMap HOT"
 ).add_to(m)
+<<<<<<< HEAD
 #draws only the first 200 edges so the test stays fast
 for _, row in edges.head(200).iterrows():
 #this draws one line
+=======
+
+# Draw only the first 200 edges so the test stays fast
+for _, row in edges.iterrows():
+
+>>>>>>> bf52b39 (fix(scripts): update file access and DataFrame iteration)
     folium.PolyLine(
         [
             [row["start_latitude"], row["start_longitude"]],
@@ -39,7 +51,13 @@ for _, row in edges.head(200).iterrows():
         ],
         weight=3
     ).add_to(m)
+<<<<<<< HEAD
 #saves the completed visualization as an HTML file
 # that can be opened in a web browser.
 m.save("pedestrian_edges_test.html")
+=======
+
+m.save("tests/pedestrian_edges_test.html")
+
+>>>>>>> bf52b39 (fix(scripts): update file access and DataFrame iteration)
 print("Created pedestrian_edges_test.html")
