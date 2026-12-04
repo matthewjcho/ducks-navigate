@@ -9,7 +9,7 @@ pedestrian network and mapped entrance connections.
 
 Run with: python -m streamlit run app.py
 """
-
+#imports:
 import folium
 import streamlit as st
 from streamlit_folium import st_folium
@@ -102,7 +102,7 @@ def show_sidebar(destinations):
 
     return start, end, unit, show_all, speed, avoid_stairs, find, clear
 
-
+#take the locations and calculated route and turn them into something folium can display
 def build_map(locations, path, show_all, clicked_point=None, selected_entrances=None):
     """Draw pedestrian route geometry, named locations and selected Entrance objects."""
     campus_map = folium.Map(location=STEVENS_CENTER, zoom_start=MAP_ZOOM)
@@ -115,20 +115,17 @@ def build_map(locations, path, show_all, clicked_point=None, selected_entrances=
 
     # Show buildings and waypoint markers when requested.
     if show_all:
-
         for node_id, info in locations.items():
-
             # Do not show locations already included in the route
             if node_id in path:
                 continue
 
-            # Hide internal OSM routing nodes and entrances
+            #hide internal osm pedestrian routing nodes and entrances(don't draw a marker for it)
             if info["kind"] in ("pedestrian", "entrance"):
                 continue
 
-            # Buildings get regular map markers
+            #buildings get regular map markers
             if info["kind"] == "building":
-
                 folium.Marker(
                     (info["lat"], info["lon"]),
                     tooltip=info["name"],
@@ -139,9 +136,8 @@ def build_map(locations, path, show_all, clicked_point=None, selected_entrances=
                     )
                 ).add_to(campus_map)
 
-            # Manual campus waypoints get small dots
+            # manual campus waypoints get small dots instead of markers
             elif info["kind"] == "waypoint":
-
                 folium.CircleMarker(
                     (info["lat"], info["lon"]),
                     radius=4,
@@ -150,14 +146,12 @@ def build_map(locations, path, show_all, clicked_point=None, selected_entrances=
                     fill=True
                 ).add_to(campus_map)
 
-    # ---------------------------------------------------------
-    # Draw route
-    # ---------------------------------------------------------
+#draw route
     points = []
 
-    # Building-to-entrance edges are virtual, zero-distance connections.
-    # Omit these building reference points from the walking polyline only.
-    # Keep real building markers and manual/fallback route segments.
+    #building-to-entrance edges are zero-distance connections.
+    #Omit these building reference points from the line only.
+    #keep real building markers and fallback route segments.
     geometry_path = list(path)
     if (len(geometry_path) >= 2
             and locations[geometry_path[0]]["kind"] == "building"
@@ -173,15 +167,16 @@ def build_map(locations, path, show_all, clicked_point=None, selected_entrances=
         points.append((info["lat"], info["lon"]))
 
     for index, node_id in enumerate(path):
-
         info = locations[node_id]
 
+        # turn every routing node into a latitude & longitude point
+        # so folium can draw the detailed path chosen by dijkstra
         point = (
             info["lat"],
             info["lon"]
         )
 
-        # But do not create visible markers for every internal
+        #but do not create visible markers for every internal
         # pedestrian or entrance node.
         if info["kind"] in ("pedestrian", "entrance"):
             continue
@@ -207,7 +202,6 @@ def build_map(locations, path, show_all, clicked_point=None, selected_entrances=
 
     # Draw the route using the pedestrian and entrance coordinates
     if len(points) >= 2:
-
         folium.PolyLine(
             points,
             weight=6,
@@ -219,8 +213,8 @@ def build_map(locations, path, show_all, clicked_point=None, selected_entrances=
             padding=(40, 40)
         )
 
-    # Display Entrance objects associated with the selected buildings.
-    # Identify entrances actually used by the calculated route.
+    #display Entrance objects associated with the selected buildings.
+    #identify entrances actually used by the calculated route.
     for entrance in selected_entrances or []:
         entrance_type = entrance.entranceType
         if not entrance_type or entrance_type.lower() == "yes":
@@ -245,21 +239,20 @@ def build_map(locations, path, show_all, clicked_point=None, selected_entrances=
 
 def nearest_destination(campus, lat, lon):
     """Find the nearest connected location that appears in the dropdowns."""
+    #map clicks should snap to real selectable campus locations
     return campus.nearest_location(
         lat, lon, only_routable=True, selectable_only=True
     )
 
-
+#snapping clicks to selectable locations
 def handle_map_click(campus, map_data):
     """Snap a map click to a campus route location and update the dropdown."""
     clicked = (map_data or {}).get("last_clicked")
     if not clicked:
         return
-
     point = (round(clicked["lat"], 6), round(clicked["lng"], 6))
     if st.session_state.get("last_click") == point:
         return
-
     st.session_state["last_click"] = point
     st.session_state["show_click"] = True
 
@@ -279,6 +272,7 @@ def handle_map_click(campus, map_data):
     st.rerun()
 
 
+#hiding the osm node names
 def show_directions(
         locations,
         path,
