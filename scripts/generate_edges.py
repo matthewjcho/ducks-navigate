@@ -1,4 +1,6 @@
 """
+File: generate_edges.py
+Description:
 Convert a raw Overpass Turbo JSON export of Stevens-area pedestrian ways
 into data/osm_pedestrian_edges.csv.
 
@@ -7,6 +9,9 @@ Expected input file:
 
 Expected Overpass query output:
     [out:json] ... out geom;
+Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
+Date: 11/15/2026
+
 """
 #imports
 import json
