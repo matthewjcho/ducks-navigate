@@ -2,7 +2,7 @@ import pandas as pd
 import folium
 
 # Load the generated pedestrian edges
-edges = pd.read_csv("data/osm_pedestrian_edges.csv")
+edges = pd.read_csv("data/network/osm_pedestrian_edges.csv")
 
 # Center map using the average start coordinate
 center_lat = edges["start_latitude"].mean()
@@ -20,7 +20,7 @@ folium.TileLayer(
 ).add_to(m)
 
 # Draw only the first 200 edges so the test stays fast
-for _, row in edges.head(200).iterrows():
+for _, row in edges.iterrows():
 
     folium.PolyLine(
         [
@@ -30,6 +30,6 @@ for _, row in edges.head(200).iterrows():
         weight=3
     ).add_to(m)
 
-m.save("pedestrian_edges_test.html")
+m.save("tests/pedestrian_edges_test.html")
 
 print("Created pedestrian_edges_test.html")
