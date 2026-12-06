@@ -211,6 +211,7 @@ def generate_entrances():
     totalProcessed = 0
     totalAdded = 0
     totalRefreshed = 0
+    failedCount = 0
 
     # Process each building in the spreadsheet
     for idx, building in buildings.iterrows():
@@ -250,11 +251,8 @@ def generate_entrances():
     print(f"\nBuildings Processed: {totalProcessed}")
     print(f"Entrances Added: {totalAdded}")
     print(f"Entrances Refreshed: {totalRefreshed}")
-
-
-def main():
-    generate_entrances()
+    print(f"Failed Processes: {failedCount}")
 
 
 if __name__ == "__main__":
-    main()
+    generate_entrances()
