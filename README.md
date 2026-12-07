@@ -3,6 +3,7 @@
 Ducks Navigate! is an accessible campus walking-route planner for Stevens Institute of Technology. Pick a starting location and a destination, and the app finds the shortest walking route along real campus walkways, draws it on an interactive map, and shows the walking distance and estimated travel time. An **Avoid stairs** option finds routes without stairs where stair data is available.
 
 **Team:** Alison Dutton, Matthew Cho, Sandhya Gottimukkala
+
 **Course:** AAI 551
 
 ---
@@ -31,9 +32,7 @@ Ducks Navigate! is an accessible campus walking-route planner for Stevens Instit
 | **Folium**, **streamlit-folium** | Interactive campus map and route drawing |
 | **pandas** | Reading and processing the campus CSV datasets |
 | **geopy** | Calculating real-world distances between coordinates |
-| **scikit-learn** | Finding the nearest walkway point quickly |
 | **requests** | Retrieving entrance data from the OpenStreetMap API (data scripts) |
-| **OSMnx** | Retrieving the pedestrian walkway network from OpenStreetMap (data scripts) |
 | **pytest** | Unit testing |
 
 ---
@@ -78,7 +77,7 @@ The app opens in your browser. If it doesn't, go to **http://localhost:8501**.
 
 To stop the app, press `Ctrl + C` in the terminal.
 
-The campus data is already included in the `data/` folder, so **no internet connection or data download is needed** to run the app.
+The campus datsets are included in the `data/` folder, so no additional data retrieval or preprocessing is required.
 
 ---
 
@@ -86,9 +85,10 @@ The campus data is already included in the `data/` folder, so **no internet conn
 
 1. Choose a **Start** location from the sidebar dropdown.
 2. Choose a **Destination**.
-   - **Or click the map:** click an empty spot on the map, and the app picks the nearest campus location. Use **Clicking the map sets** (Start / Destination) to choose which one your click changes.
-3. Click **Find Route**.
-4. The route appears on the map, with the total distance and estimated walking time next to it.
+   - **Or click the map:** click a location on the map to select the nearest connected campus building or waypoint.
+3. Use **Clicking the map sets** (Start / Destination) to choose which one your click changes.
+4. Click **Find Route**.
+5. The route appears on the map, with the total distance and estimated walking time next to it.
 
 **Try it:** Babbio Center → Wesley J. Howe Center, then check **Avoid stairs** to see the route change.
 
@@ -98,6 +98,8 @@ The campus data is already included in the `data/` folder, so **no internet conn
 - **Red marker:** Destination
 - **Blue line:** Walking route along campus walkways
 - **Gray markers:** Other campus buildings (when *Show all campus points* is on)
+- **Orange markers:** Mapped entrances of selected buildings
+- **Purple marker:** Location clicked by the user
 
 ### Controls
 
@@ -108,11 +110,11 @@ The campus data is already included in the `data/` folder, so **no internet conn
 | **Distance units** | Switch between feet and meters |
 | **Walking speed** | Slow, Normal, or Fast; updates the estimated walking time |
 | **Show all campus points** | Show or hide the other campus buildings on the map |
-| **Avoid stairs** | Find a route without stairs; the route updates as soon as you toggle it |
+| **Avoid stairs** | Find a route without stairs; click **Find Route** again after changing this setting. |
 | **Find Route** | Calculate and draw the route |
 | **Clear** | Remove the route and start over |
 
-If no route exists, or no stair-free route exists, the app shows a message explaining why.
+If no route exists, or no stair-free route exists, the app shows a message.
 
 ---
 
@@ -143,13 +145,39 @@ Tests cover Dijkstra's algorithm (shortest paths, unreachable locations, avoidin
 
 ---
 
-## Regenerating the Data (optional)
+## Data Generation and Visualization (Optional)
 
-The `scripts/` folder contains the tools we used to build the dataset. **You do not need to run these to use the app.** They require an internet connection.
+All datasets required to run the application are already included in the repository. The following scripts are provided to reproduce and verify the data processing workflow.
 
-- `scripts/generate_entrances.py`: retrieves building entrances from the OpenStreetMap API
-- `scripts/generate_edges.py`: converts the raw OSM walkway data into routing edges
-- `scripts/visualize_edges.py`: shows the walkway network on a map for checking
+Execute these commands from the repository's root directory or click the IDE's "Run Python File" button.
+
+### Generate Building Entrances
+
+Retrieves building entrance information from the OpenStreetMap API and creates/updates the entrance dataset.
+
+```bash
+python scripts/generate_entrances.py
+```
+
+### Generate Pedestrian Edges
+
+Converts the raw OpenStreetMap JSON dataset into weighted pedestrian edges.
+
+```bash
+python scripts/generate_edges.py
+```
+
+### Visualize the Pedestrian Network
+
+Generates an interactive HTML map displaying the edges used by the application.
+
+```bash
+python scripts/visualize_edges.py
+```
+
+Open `tests/pedestrian_edges_test.html` in a web browser to inspect the network.
+
+The generated HTML file is excluded from version control (included in .gitignore) and is not required to run the application or its unit tests.
 
 ---
 
