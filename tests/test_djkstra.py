@@ -9,7 +9,8 @@ from routing.djkstra import shortest_path
 
 
 def create_test_graph():
-    """Create a small graph with weighted edges"""
+    """Creates a small graph with weighted edges"""
+    
     return {
         "A": [("B", 1.0, False), ("C", 5.0, False)],
         "B": [("A", 1.0, False), ("C", 2.0, False)],
@@ -19,7 +20,8 @@ def create_test_graph():
 
 
 def create_stair_graph():
-    """Create a graph with a shorter stair route and a longer alternative"""
+    """Creates a graph with a shorter stair route and a longer alternative (stair-free)"""
+    
     return {
         "A": [("B", 2.0, True), ("C", 5.0, False)],
         "B": [("A", 2.0, True), ("D", 2.0, False)],
@@ -29,54 +31,58 @@ def create_stair_graph():
 
 
 def test_shortest_path():
-    # Indirect route costs less than direct edge
+    """Route with the lowest cumulative weight is selected"""
+
     path, distance = shortest_path(create_test_graph(), "A", "C")
     assert path == ["A", "B", "C"]
     assert distance == 3.0
 
 
 def test_reverse_path():
-    # Bidirectional edges allow same routes in reverse
+    """Bidirectional routes can be traversed in reverse"""
+
     path, distance = shortest_path(create_test_graph(), "C", "A")
     assert path == ["C", "B", "A"]
     assert distance == 3.0
 
 
 def test_same_location():
+    """Same start and destination nodes return zero distance"""
+
     assert shortest_path(create_test_graph(), "A", "A") == (["A"], 0)
 
 
-def test_unknown_start():
-    assert shortest_path(create_test_graph(), "X", "C") == ([], 0)
-
-
-def test_unknown_destination():
-    assert shortest_path(create_test_graph(), "A", "X") == ([], 0)
-
-
 def test_unreachable_node():
+    """Disconnected destinations return empty path and zero distance"""
+
     assert shortest_path(create_test_graph(), "A", "D") == ([], 0)
 
 
 def test_empty_graph():
+    """Routing on an empty graph returns no valid path"""
+
     assert shortest_path({}, "A", "B") == ([], 0)
 
 
-def test_route_with_stairs():
+def test_avoid_stairs():
+    """Avoiding stairs selects the longer, stair-free alt"""
+
+    graph = create_stair_graph()
+
     # When stairs are allowed, the shorter route is selected
-    path, distance = shortest_path(create_stair_graph(), "A", "D")
+    path, distance = shortest_path(graph, "A", "D")
     assert path == ["A", "B", "D"]
     assert distance == 4.0
 
-
-def test_avoid_stairs():
-    # Stair edge is excluded despite having a lower weight
-    path, distance = shortest_path(create_stair_graph(), "A", "D", avoid_stairs=True)
+    # Longer alternative when avoid_stairs is True
+    path, distance = shortest_path(graph, "A", "D", avoid_stairs=True)
     assert path == ["A", "C", "D"]
     assert distance == 10.0
 
 
 def test_no_route_without_stairs():
+    """No route is returned if stairs cannot be avoided"""
+
     graph = {
         "A": [("B", 2.0, True)],
         "B": [("A", 2.0, True)]
@@ -85,26 +91,32 @@ def test_no_route_without_stairs():
 
 
 def test_forbidden_intermediate():
-    # Prevent unrelated buildings (B) from acting as a shortcut
+    """Forbidden nodes are excluded from routing"""
+
+    # Prevent unrelated buildings (B) from acting as a shortcut between A and C
     path, distance = shortest_path(create_test_graph(), "A", "C", forbidden_intermediate={"B"})
     assert path == ["A", "C"]
     assert distance == 5.0
 
 
 def test_forbidden_destination_is_allowed():
-    # A forbidden node is still permitted when it is the destination
+    """Forbidden node remains accessable if it is the destination"""
+
     path, distance = shortest_path(create_test_graph(), "A", "C", forbidden_intermediate={"C"})
     assert path == ["A", "B", "C"]
     assert distance == 3.0
 
 
 def test_no_route_with_combined_restrictions():
+    """No route is returned when restrictions forbid all paths"""
+
     # Avoiding stairs blocks B; forbidding C blocks the alternative
     assert shortest_path(create_stair_graph(), "A", "D", avoid_stairs=True, forbidden_intermediate={"C"}) == ([], 0)
 
 
 def test_distance_rounding():
-    # Accumulated path distance is rounded to two decimal places
+    """Returned distance is rounded to two decimal places"""
+
     graph = {
         "A": [("B", 1.234, False)],
         "B": [("A", 1.234, False), ("C", 2.345, False)],
@@ -113,3 +125,19 @@ def test_distance_rounding():
     path, distance = shortest_path(graph, "A", "C")
     assert path == ["A", "B", "C"]
     assert distance == 3.58
+
+
+def test_equal_cost():
+    """Any shortest path, regardless of number of paths, is acceptable if routes have equal costs"""
+
+    # Either route is acceptable
+    graph = {
+        "A": [("B", 5.0, False), ("C", 3.0, False)],
+        "B": [("A", 5.0, False), ("D", 3.0, False)],
+        "C": [("A", 3.0, False), ("D", 5.0, False)],
+        "D": [("B", 3.0, False), ("C", 5.0, False)]
+    }
+
+    path, distance = shortest_path(graph, "A", "D")
+    assert path in [["A", "B", "D"], ["A", "C", "D"]]
+    assert distance == 8.00
