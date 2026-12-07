@@ -97,7 +97,7 @@ The campus datasets are included in the `data/` folder, so no additional data re
 - **Red marker:** Destination
 - **Blue line:** Walking route along campus walkways
 - **Blue markers:** Intermediate named waypoints along the calculated route
-- **Gray markers:** Other campus buildings (when *Show all campus points* is on)
+- **Gray markers:** Other campus buildings and named waypoints (when *Show all campus points* is on)
 - **Orange markers:** Mapped entrances of selected buildings
 - **Purple marker:** Location clicked by the user
 
@@ -200,7 +200,7 @@ ducks-navigate/
 │   ├── generate_entrances.py   # Retrieves entrances from the OSM API
 │   └── visualize_edges.py      # Visual check of the walkway network
 ├── data/
-│   ├── locations/              # Buildings and entrances, and named waypoints
+│   ├── locations/              # Buildings, entrances, and named waypoints
 │   ├── network/                # osm_pedestrian_edges.csv (routing edges)
 │   └── raw/                    # Raw OSM walkway data (pedestrian_network.json)
 ├── tests/
