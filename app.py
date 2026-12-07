@@ -1,9 +1,10 @@
 """
 File: app.py
-Description: Streamlit GUI for Ducks Navigate! Shows an interactive campus
-map, lets users select a route, and displays mapped entrances for the selected
-buildings. Dijkstra routing combines manual campus routes with the OSM
-pedestrian network and mapped entrance connections.
+Description: Streamlit GUI for Ducks Navigate!
+Displays a Folium campus map and allows users to select starting
+locations and destinations through dropdown menus or map interactions. Leverages
+Dijkstra's algorithm to calculate shortest walking routes. Includes stair avoidance,
+displaying route distances and their estimated walking times.
 
 Run with: python -m streamlit run app.py
 """
