@@ -1,10 +1,7 @@
 """
 File: generate_entrances.py
-Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
-Date: 11/14/2026
 Description: Retrieves building entrance information from the OSM API, extracts entrance coordinates
 and details, and updates entrances.csv. Associates each entrance with its building using unique IDs.
-Further provides the framework for future campus routing.
 """
 
 import pandas as pd
@@ -243,8 +240,8 @@ def generate_entrances():
             print(f"Added: {addedCount}")
             print(f"Refreshed: {refreshedCount}")
 
-        except (OSError, ValueError, requests.RequestException) as error:
-            print(f"Error processing {buildingID}: {error}")
+        except:
+            print(f"Error processing {buildingID}")
             failedCount += 1
 
     # Display the results of the generation process
