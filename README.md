@@ -77,7 +77,7 @@ The app opens in your browser. If it doesn't, go to **http://localhost:8501**.
 
 To stop the app, press `Ctrl + C` in the terminal.
 
-The campus datsets are included in the `data/` folder, so no additional data retrieval or preprocessing is required.
+The campus datasets are included in the `data/` folder, so no additional data retrieval or preprocessing is required.
 
 ---
 
@@ -85,18 +85,18 @@ The campus datsets are included in the `data/` folder, so no additional data ret
 
 1. Choose a **Start** location from the sidebar dropdown.
 2. Choose a **Destination**.
-   - **Or click the map:** click a location on the map to select the nearest connected campus building or waypoint.
-3. Use **Clicking the map sets** (Start / Destination) to choose which one your click changes.
-4. Click **Find Route**.
-5. The route appears on the map, with the total distance and estimated walking time next to it.
+   - **Or click the map:** use **Clicking the map sets** (Start / Destination) to choose which one your click changes. Click a location on the map to select the nearest connected campus building or waypoint. 
+3. Click **Find Route**.
+4. The route appears on the map, with the total distance and estimated walking time next to it.
 
-**Try it:** Babbio Center → Wesley J. Howe Center, then check **Avoid stairs** to see the route change.
+**Try it:** Babbio Center → McLean Hall, then check **Avoid stairs** to see the route change.
 
 ### Map Markers
 
 - **Green marker:** Starting location
 - **Red marker:** Destination
 - **Blue line:** Walking route along campus walkways
+- **Blue markers:** Intermediate named waypoints along the calculated route
 - **Gray markers:** Other campus buildings (when *Show all campus points* is on)
 - **Orange markers:** Mapped entrances of selected buildings
 - **Purple marker:** Location clicked by the user
@@ -109,8 +109,8 @@ The campus datsets are included in the `data/` folder, so no additional data ret
 | **Clicking the map sets** | Choose whether a map click sets the start or the destination |
 | **Distance units** | Switch between feet and meters |
 | **Walking speed** | Slow, Normal, or Fast; updates the estimated walking time |
-| **Show all campus points** | Show or hide the other campus buildings on the map |
-| **Avoid stairs** | Find a route without stairs; click **Find Route** again after changing this setting. |
+| **Show all campus points** | Show or hide other campus buildings and named waypoints on the map |
+| **Avoid stairs** | Exclude edges marked as having stairs; click **Find Route** again after changing this setting. |
 | **Find Route** | Calculate and draw the route |
 | **Clear** | Remove the displayed route while retaining the start and destination |
 
@@ -122,7 +122,7 @@ If no route exists, or no stair-free route exists, the app shows a message.
 
 1. **Walkway network:** We pulled Stevens' pedestrian walkways (footways, paths, stairs, and walkable service roads) from OpenStreetMap and converted them into node-to-node edges with coordinates, distances in feet, and a stairs flag. This data is stored in `data/network/osm_pedestrian_edges.csv`.
 2. **Buildings and entrances:** Building information is stored in `Building` objects and entrance information in `Entrance` objects. Each building keeps a list of its entrances.
-3. **Connecting buildings to walkways:** Each building entrance is linked to its nearest walkway point, so routes go door to door. A few buildings without mapped entrances are connected through manual fallback connections.
+3. **Connecting buildings to walkways:** Mapped building entrances and named waypoints are connected to their nearest pedestrian nodes within a 100-foot threshold. Buildings without sufficient mapped entrance data are connected through manual fallback connections.
 4. **Shortest route:** When you click **Find Route**, our own **Dijkstra's algorithm** finds the shortest path through this graph. Other buildings are never used as shortcuts in the middle of a route.
 5. **Avoid stairs:** OpenStreetMap tags stairs as `steps`. When **Avoid stairs** is on, Dijkstra's algorithm skips every walkway segment marked as stairs. If no stair-free route exists, the app says so.
 6. **Display:** The GUI draws the route on the Folium map and shows the distance and walking time.
@@ -130,8 +130,10 @@ If no route exists, or no stair-free route exists, the app shows a message.
 ### Current Limitations
 
 - Stair information comes from OpenStreetMap and has not been verified in person, so **Avoid stairs** is only as accurate as the mapped data.
-- Directions list the start and destination rather than turn-by-turn instructions.
-- Some building connections use manual fallback links where OpenStreetMap has no mapped entrance.
+- Stair avoidance does not guarantee wheelchair accessibility.
+- Entrance restrictions and wheelchair accessibility attributes are not currently enforced.
+- Directions identify campus locations along the route rather than providing turn-by-turn instructions.
+- Some building connections use manual fallback links where OpenStreetMap entrance data is insufficient.
 
 ---
 
@@ -149,11 +151,11 @@ Tests cover Dijkstra's algorithm (shortest paths, unreachable locations, avoidin
 
 All datasets required to run the application are already included in the repository. The following scripts are provided to reproduce and verify the data processing workflow.
 
-Execute these commands from the repository's root directory or click the IDE's "Run Python File" button.
+Execute these commands from the repository's root directory.
 
 ### Generate Building Entrances
 
-Retrieves building entrance information from the OpenStreetMap API and creates/updates the entrance dataset.
+Retrieves building entrance information from the OpenStreetMap API and creates or updates the entrance dataset. An internet connection is required.
 
 ```bash
 python scripts/generate_entrances.py
@@ -198,12 +200,13 @@ ducks-navigate/
 │   ├── generate_entrances.py   # Retrieves entrances from the OSM API
 │   └── visualize_edges.py      # Visual check of the walkway network
 ├── data/
-│   ├── locations/              # Buildings and entrances
+│   ├── locations/              # Buildings and entrances, and named waypoints
 │   ├── network/                # osm_pedestrian_edges.csv (routing edges)
 │   └── raw/                    # Raw OSM walkway data (pedestrian_network.json)
 ├── tests/
 │   ├── test_djkstra.py
 │   └── test_generate_entrances.py
+├── .gitignore
 ├── requirements.txt
 └── README.md
 ```
