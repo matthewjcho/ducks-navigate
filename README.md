@@ -112,7 +112,7 @@ The campus datsets are included in the `data/` folder, so no additional data ret
 | **Show all campus points** | Show or hide the other campus buildings on the map |
 | **Avoid stairs** | Find a route without stairs; click **Find Route** again after changing this setting. |
 | **Find Route** | Calculate and draw the route |
-| **Clear** | Remove the route and start over |
+| **Clear** | Remove the displayed route while retaining the start and destination |
 
 If no route exists, or no stair-free route exists, the app shows a message.
 
