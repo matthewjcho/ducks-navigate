@@ -1,12 +1,10 @@
 """
 File: visualize_edges.py
 Description:
-Take the generated pedestrian-edge csv and draw some of those edges
-on an html map so we can visually check whether our conversion worked.
-Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
-Date: 11/15/2026
-
+Take the generated pedestrian-edge csv and draw all edges
+on an html map to visually evaluate data processing.
 """
+
 #imports, pandas reads the csv and folium creates the interactable map
 import pandas as pd
 import folium
@@ -30,7 +28,7 @@ folium.TileLayer(
     name="OpenStreetMap HOT"
 ).add_to(m)
 
-# Draw only the first 200 edges so the test stays fast
+# Draw all edges to ensure entire viewership
 for _, row in edges.iterrows():
 
     folium.PolyLine(

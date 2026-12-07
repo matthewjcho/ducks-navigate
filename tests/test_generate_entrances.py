@@ -1,8 +1,6 @@
 """
 File: test_generate_entrances.py
-Authors: Alison Dutton, Matthew Cho, Sandhya Gottimukkala
-Date: 11/13/2026
-Description: Pytest unit tests for the OSM client. Verifies that building records are correctly
+Description: Unit tests for generate_entrances.py. Verifies that building records are correctly
 loaded from CSV files, entrance information is extracted from OSM XML responses, and appropriate
 exceptions are raised when a requested building is missing.
 """
@@ -17,6 +15,8 @@ from scripts.generate_entrances import (
 
 
 def test_extract_buildings(tmp_path):
+    """Building records are loaded correctly and missing osm IDs remain empty"""
+
     path = tmp_path / "test_buildings.csv"
 
     pd.DataFrame([
@@ -32,6 +32,8 @@ def test_extract_buildings(tmp_path):
 
 
 def test_parse_entrances():
+    """Entrance information is extracted only from nodes associated with the selected building"""
+
     xml = """
         <osm>
             <node id="100" lat="40.7427" lon="-74.0264">
@@ -61,6 +63,8 @@ def test_parse_entrances():
 
 
 def test_parse_entrances_missing_building():
+    """ValueError raised when requested building is missing from the osm response"""
+
     xml = """
             <osm>
                 <node id="100" lat="40.7427" lon="-74.0264">

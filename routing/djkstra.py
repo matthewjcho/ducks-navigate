@@ -15,7 +15,7 @@ def shortest_path(graph, start, end, avoid_stairs=False, forbidden_intermediate=
     """
     Finds the shortest path between two campus locations using Dijkstra's algorithm.
 
-    :param graph: Dictionary containing campus routes
+    :param graph: Campus routes
     :type graph: dict
     :param start: Starting location ID
     :type start: str
